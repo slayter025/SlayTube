@@ -1,0 +1,139 @@
+package com.slaytercitytv.slaytube.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+
+data class AppSettings(
+    val defaultKind: DownloadKind = DownloadKind.VIDEO,
+    val defaultHeight: Int = 1080,
+    val container: String = "mp4",
+    val audioFormat: String = "mp3",
+    val audioQuality: String = "320K",
+    val preferH264: Boolean = true,
+    val embedThumbnail: Boolean = true,
+    val embedMetadata: Boolean = true,
+    val embedChapters: Boolean = true,
+    val subtitles: Boolean = false,
+    val subLangs: String = "pl,en",
+    val fragments: Int = 4,
+    val concurrent: Int = 2,
+    val autoUpdate: Boolean = true,
+    val nightly: Boolean = false,
+    val playerClient: String = "",
+    val language: String = "",
+    val pip: Boolean = true,
+    val backgroundPlay: Boolean = true,
+    val wifiOnly: Boolean = false,
+    val scheduleCharging: Boolean = false,
+    val scheduleNight: Boolean = true,
+    val subsIntervalHours: Int = 6,
+    val subsNotify: Boolean = true,
+    val navStyle: String = "bottom",
+    val theme: String = "dark",
+)
+
+object Settings {
+    private lateinit var prefs: SharedPreferences
+    private val _state = MutableStateFlow(AppSettings())
+    val state: StateFlow<AppSettings> = _state.asStateFlow()
+    val current: AppSettings get() = _state.value
+
+    private val _history = MutableStateFlow<List<String>>(emptyList())
+    val searchHistory: StateFlow<List<String>> = _history.asStateFlow()
+
+    fun init(context: Context) {
+        prefs = context.getSharedPreferences("slaytube_settings", Context.MODE_PRIVATE)
+        _state.value = read()
+        _history.value = runCatching {
+            val arr = JSONArray(prefs.getString("history", "[]"))
+            List(arr.length()) { arr.getString(it) }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun read(): AppSettings {
+        val d = AppSettings()
+        return AppSettings(
+            defaultKind = runCatching { DownloadKind.valueOf(prefs.getString("kind", d.defaultKind.name)!!) }
+                .getOrDefault(d.defaultKind),
+            defaultHeight = prefs.getInt("height", d.defaultHeight),
+            container = prefs.getString("container", d.container)!!,
+            audioFormat = prefs.getString("audioFormat", d.audioFormat)!!,
+            audioQuality = prefs.getString("audioQuality", d.audioQuality)!!,
+            preferH264 = prefs.getBoolean("h264", d.preferH264),
+            embedThumbnail = prefs.getBoolean("embedThumb", d.embedThumbnail),
+            embedMetadata = prefs.getBoolean("embedMeta", d.embedMetadata),
+            embedChapters = prefs.getBoolean("embedChapters", d.embedChapters),
+            subtitles = prefs.getBoolean("subs", d.subtitles),
+            subLangs = prefs.getString("subLangs", d.subLangs)!!,
+            fragments = prefs.getInt("fragments", d.fragments),
+            concurrent = prefs.getInt("concurrent", d.concurrent),
+            autoUpdate = prefs.getBoolean("autoUpdate", d.autoUpdate),
+            nightly = prefs.getBoolean("nightly", d.nightly),
+            playerClient = prefs.getString("playerClient", d.playerClient)!!,
+            language = prefs.getString("language", d.language)!!,
+            pip = prefs.getBoolean("pip", d.pip),
+            backgroundPlay = prefs.getBoolean("backgroundPlay", d.backgroundPlay),
+            wifiOnly = prefs.getBoolean("wifiOnly", d.wifiOnly),
+            scheduleCharging = prefs.getBoolean("scheduleCharging", d.scheduleCharging),
+            scheduleNight = prefs.getBoolean("scheduleNight", d.scheduleNight),
+            subsIntervalHours = prefs.getInt("subsInterval", d.subsIntervalHours),
+            subsNotify = prefs.getBoolean("subsNotify", d.subsNotify),
+            navStyle = prefs.getString("navStyle", d.navStyle)!!,
+            theme = prefs.getString("theme", d.theme)!!,
+        )
+    }
+
+    fun update(block: (AppSettings) -> AppSettings) {
+        val s = block(_state.value)
+        _state.value = s
+        prefs.edit()
+            .putString("kind", s.defaultKind.name)
+            .putInt("height", s.defaultHeight)
+            .putString("container", s.container)
+            .putString("audioFormat", s.audioFormat)
+            .putString("audioQuality", s.audioQuality)
+            .putBoolean("h264", s.preferH264)
+            .putBoolean("embedThumb", s.embedThumbnail)
+            .putBoolean("embedMeta", s.embedMetadata)
+            .putBoolean("embedChapters", s.embedChapters)
+            .putBoolean("subs", s.subtitles)
+            .putString("subLangs", s.subLangs)
+            .putInt("fragments", s.fragments)
+            .putInt("concurrent", s.concurrent)
+            .putBoolean("autoUpdate", s.autoUpdate)
+            .putBoolean("nightly", s.nightly)
+            .putString("playerClient", s.playerClient)
+            .putString("language", s.language)
+            .putBoolean("pip", s.pip)
+            .putBoolean("backgroundPlay", s.backgroundPlay)
+            .putBoolean("wifiOnly", s.wifiOnly)
+            .putBoolean("scheduleCharging", s.scheduleCharging)
+            .putBoolean("scheduleNight", s.scheduleNight)
+            .putInt("subsInterval", s.subsIntervalHours)
+            .putBoolean("subsNotify", s.subsNotify)
+            .putString("navStyle", s.navStyle)
+            .putString("theme", s.theme)
+            .commit()
+    }
+
+    var lastUpdateCheck: Long
+        get() = prefs.getLong("lastUpdate", 0)
+        set(value) = prefs.edit().putLong("lastUpdate", value).apply()
+
+    fun addHistory(query: String) {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        val list = (listOf(q) + _history.value.filterNot { it.equals(q, ignoreCase = true) }).take(12)
+        _history.value = list
+        prefs.edit().putString("history", JSONArray(list).toString()).apply()
+    }
+
+    fun clearHistory() {
+        _history.value = emptyList()
+        prefs.edit().putString("history", "[]").apply()
+    }
+}

@@ -1,0 +1,556 @@
+package com.slaytercitytv.slaytube.ui.settings
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings as AndroidSettings
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Coffee
+import com.slaytercitytv.slaytube.download.DownloadScheduler
+import com.slaytercitytv.slaytube.data.SubscriptionStore
+import com.slaytercitytv.slaytube.data.SupportPrompt
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Photo
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material.icons.rounded.Update
+import androidx.compose.material.icons.rounded.VideoSettings
+import androidx.compose.material.icons.rounded.ViewTimeline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.slaytercitytv.slaytube.R
+import com.slaytercitytv.slaytube.data.DownloadKind
+import com.slaytercitytv.slaytube.data.Settings
+import com.slaytercitytv.slaytube.engine.Engine
+import com.slaytercitytv.slaytube.ui.MainViewModel
+import com.slaytercitytv.slaytube.ui.components.GradientButton
+import com.slaytercitytv.slaytube.ui.components.GradientIcon
+import com.slaytercitytv.slaytube.ui.theme.Brand
+import com.slaytercitytv.slaytube.util.Fmt
+import com.slaytercitytv.slaytube.util.L
+import com.slaytercitytv.slaytube.util.findActivity
+
+private class Choice(val title: String, val options: List<Pair<String, String>>, val selected: String, val onPick: (String) -> Unit)
+
+private val languages = listOf("" to "", "pl" to "Polski", "en" to "English", "es" to "Español")
+
+private fun playerClients() = listOf(
+    "" to L.s(R.string.client_auto),
+    "default,tv_simply,web_safari" to L.s(R.string.client_default_plus),
+    "tv_samsung" to "TV Samsung",
+    "tv_simply" to "TV Simply",
+    "visionos" to "visionOS",
+    "web_safari" to "Safari (web)",
+    "android_vr" to "Android VR",
+    "mweb" to L.s(R.string.client_mweb),
+)
+
+private fun kindLabel(k: DownloadKind) = when (k) {
+    DownloadKind.VIDEO -> L.s(R.string.tab_video)
+    DownloadKind.AUDIO -> L.s(R.string.tab_music)
+    DownloadKind.THUMBNAIL -> L.s(R.string.tab_cover)
+}
+
+private fun languageLabel(tag: String) =
+    if (tag.isBlank()) L.s(R.string.lang_system) else languages.firstOrNull { it.first == tag }?.second ?: tag
+
+@Composable
+fun SettingsScreen(vm: MainViewModel) {
+    val s by Settings.state.collectAsStateWithLifecycle()
+    val engine by Engine.state.collectAsStateWithLifecycle()
+    var choice by remember { mutableStateOf<Choice?>(null) }
+    var showAbout by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Text(
+                L.s(R.string.settings_title), style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
+        item {
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Column(Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        GradientIcon(Icons.Rounded.Memory, size = 46.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(L.s(R.string.engine_card_title), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                when (val st = engine) {
+                                    Engine.State.Initializing -> L.s(R.string.engine_status_starting)
+                                    Engine.State.Updating -> L.s(R.string.engine_status_updating)
+                                    is Engine.State.Ready -> L.s(
+                                        R.string.engine_status_version,
+                                        st.version ?: L.s(R.string.engine_status_unknown)
+                                    )
+                                    is Engine.State.Error -> L.s(R.string.engine_status_error, st.message)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (engine == Engine.State.Updating || engine == Engine.State.Initializing) {
+                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = Brand.Pink)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        L.s(R.string.engine_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    GradientButton(
+                        text = L.s(R.string.update_engine),
+                        subtitle = L.s(if (s.nightly) R.string.channel_nightly_sub else R.string.channel_stable_sub),
+                        icon = Icons.Rounded.SystemUpdate,
+                        enabled = engine is Engine.State.Ready,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = vm::updateEngine,
+                    )
+                }
+            }
+        }
+
+        item {
+            Group(L.s(R.string.group_app)) {
+                ChoiceRow(Icons.Rounded.Language, L.s(R.string.language), languageLabel(s.language)) {
+                    choice = Choice(
+                        L.s(R.string.language),
+                        languages.map { (tag, name) -> tag to (if (tag.isBlank()) L.s(R.string.lang_system) else name) },
+                        s.language
+                    ) { v ->
+                        if (v != Settings.current.language) {
+                            Settings.update { it.copy(language = v) }
+                            L.refresh()
+                            context.findActivity()?.recreate()
+                        }
+                    }
+                }
+                ChoiceRow(
+                    Icons.Rounded.Menu, L.s(R.string.nav_style),
+                    L.s(if (s.navStyle == "drawer") R.string.nav_style_drawer else R.string.nav_style_bottom),
+                    L.s(R.string.nav_style_sub),
+                ) {
+                    choice = Choice(
+                        L.s(R.string.nav_style),
+                        listOf("bottom" to L.s(R.string.nav_style_bottom), "drawer" to L.s(R.string.nav_style_drawer)),
+                        s.navStyle
+                    ) { v -> Settings.update { it.copy(navStyle = v) } }
+                }
+                ChoiceRow(
+                    Icons.Rounded.Palette, L.s(R.string.theme),
+                    L.s(if (s.theme == "light") R.string.theme_light else R.string.theme_dark),
+                ) {
+                    choice = Choice(
+                        L.s(R.string.theme),
+                        listOf("dark" to L.s(R.string.theme_dark), "light" to L.s(R.string.theme_light)),
+                        s.theme
+                    ) { v -> Settings.update { it.copy(theme = v) } }
+                }
+            }
+        }
+
+        item {
+            Group(L.s(R.string.group_engine)) {
+                SwitchRow(Icons.Rounded.Update, L.s(R.string.auto_update), L.s(R.string.auto_update_sub), s.autoUpdate) { v ->
+                    Settings.update { it.copy(autoUpdate = v) }
+                }
+                SwitchRow(Icons.Rounded.Science, L.s(R.string.nightly), L.s(R.string.nightly_sub), s.nightly) { v ->
+                    Settings.update { it.copy(nightly = v) }
+                }
+                ChoiceRow(
+                    Icons.Rounded.Tag, L.s(R.string.player_client),
+                    playerClients().firstOrNull { it.first == s.playerClient }?.second ?: s.playerClient
+                ) {
+                    choice = Choice(L.s(R.string.player_client), playerClients(), s.playerClient) { v ->
+                        Settings.update { it.copy(playerClient = v) }
+                    }
+                }
+            }
+        }
+
+        item {
+            Group(L.s(R.string.group_defaults)) {
+                ChoiceRow(Icons.Rounded.Layers, L.s(R.string.default_type), kindLabel(s.defaultKind)) {
+                    choice = Choice(
+                        L.s(R.string.default_type),
+                        DownloadKind.entries.map { it.name to kindLabel(it) },
+                        s.defaultKind.name
+                    ) { v -> Settings.update { it.copy(defaultKind = DownloadKind.valueOf(v)) } }
+                }
+                ChoiceRow(Icons.Rounded.HighQuality, L.s(R.string.preferred_quality), Fmt.quality(s.defaultHeight)) {
+                    choice = Choice(
+                        L.s(R.string.preferred_quality),
+                        listOf(4320, 2160, 1440, 1080, 720, 480, 360).map { it.toString() to Fmt.quality(it) },
+                        s.defaultHeight.toString()
+                    ) { v -> Settings.update { it.copy(defaultHeight = v.toInt()) } }
+                }
+                ChoiceRow(Icons.Rounded.VideoSettings, L.s(R.string.video_container), s.container.uppercase()) {
+                    choice = Choice(L.s(R.string.video_container), listOf("mp4" to "MP4", "mkv" to "MKV"), s.container) { v ->
+                        Settings.update { it.copy(container = v) }
+                    }
+                }
+                SwitchRow(
+                    Icons.Rounded.Bolt, L.s(R.string.prefer_h264), L.s(R.string.prefer_h264_sub), s.preferH264
+                ) { v -> Settings.update { it.copy(preferH264 = v) } }
+                ChoiceRow(Icons.Rounded.MusicNote, L.s(R.string.audio_format), s.audioFormat.uppercase()) {
+                    choice = Choice(
+                        L.s(R.string.audio_format),
+                        listOf("mp3", "m4a", "opus", "flac", "wav").map { it to it.uppercase() },
+                        s.audioFormat
+                    ) { v -> Settings.update { it.copy(audioFormat = v) } }
+                }
+                ChoiceRow(Icons.Rounded.GraphicEq, L.s(R.string.mp3_bitrate), s.audioQuality.removeSuffix("K") + " kbps") {
+                    choice = Choice(
+                        L.s(R.string.mp3_bitrate),
+                        listOf("320K", "256K", "192K", "128K").map { it to it.removeSuffix("K") + " kbps" },
+                        s.audioQuality
+                    ) { v -> Settings.update { it.copy(audioQuality = v) } }
+                }
+            }
+        }
+
+        item {
+            Group(L.s(R.string.group_processing)) {
+                SwitchRow(Icons.Rounded.Photo, L.s(R.string.embed_thumb), L.s(R.string.embed_thumb_sub), s.embedThumbnail) { v ->
+                    Settings.update { it.copy(embedThumbnail = v) }
+                }
+                SwitchRow(Icons.Rounded.Info, L.s(R.string.embed_meta), L.s(R.string.embed_meta_sub), s.embedMetadata) { v ->
+                    Settings.update { it.copy(embedMetadata = v) }
+                }
+                SwitchRow(Icons.Rounded.ViewTimeline, L.s(R.string.chapters), L.s(R.string.chapters_sub), s.embedChapters) { v ->
+                    Settings.update { it.copy(embedChapters = v) }
+                }
+                SwitchRow(Icons.Rounded.Subtitles, L.s(R.string.subtitles), L.s(R.string.subtitles_sub, s.subLangs), s.subtitles) { v ->
+                    Settings.update { it.copy(subtitles = v) }
+                }
+                ChoiceRow(Icons.Rounded.Subtitles, L.s(R.string.sub_langs), s.subLangs) {
+                    choice = Choice(
+                        L.s(R.string.sub_langs),
+                        listOf(
+                            "pl,en" to L.s(R.string.sl_pl_en), "pl" to L.s(R.string.sl_pl), "en" to L.s(R.string.sl_en),
+                            "es,en" to L.s(R.string.sl_es_en), "all" to L.s(R.string.sl_all)
+                        ),
+                        s.subLangs
+                    ) { v -> Settings.update { it.copy(subLangs = v) } }
+                }
+            }
+        }
+
+        item {
+            Group(L.s(R.string.group_player)) {
+                SwitchRow(Icons.Rounded.PictureInPictureAlt, L.s(R.string.pip), L.s(R.string.pip_sub), s.pip) { v ->
+                    Settings.update { it.copy(pip = v) }
+                }
+                SwitchRow(Icons.Rounded.Headphones, L.s(R.string.background), L.s(R.string.background_sub), s.backgroundPlay) { v ->
+                    Settings.update { it.copy(backgroundPlay = v) }
+                }
+            }
+        }
+
+        item {
+            Group(L.s(R.string.group_performance)) {
+                ChoiceRow(Icons.Rounded.Speed, L.s(R.string.fragments), "${s.fragments}", L.s(R.string.fragments_sub)) {
+                    choice = Choice(
+                        L.s(R.string.fragments), listOf(1, 2, 4, 8, 16).map { it.toString() to "$it" }, s.fragments.toString()
+                    ) { v -> Settings.update { it.copy(fragments = v.toInt()) } }
+                }
+                ChoiceRow(Icons.Rounded.Layers, L.s(R.string.concurrent), "${s.concurrent}", L.s(R.string.concurrent_sub)) {
+                    choice = Choice(
+                        L.s(R.string.concurrent), listOf(1, 2, 3, 4).map { it.toString() to "$it" }, s.concurrent.toString()
+                    ) { v ->
+                        Settings.update { it.copy(concurrent = v.toInt()) }
+                        vm.toast(L.s(R.string.concurrent_toast))
+                    }
+                }
+            }
+        }
+
+        item {
+            Group(L.s(R.string.group_schedule)) {
+                SwitchRow(Icons.Rounded.Wifi, L.s(R.string.wifi_only), L.s(R.string.wifi_only_sub), s.wifiOnly) { v ->
+                    Settings.update { it.copy(wifiOnly = v) }
+                    DownloadScheduler.enqueueWork(context)
+                }
+                SwitchRow(Icons.Rounded.BatteryChargingFull, L.s(R.string.sched_charging), L.s(R.string.sched_charging_sub), s.scheduleCharging) { v ->
+                    Settings.update { it.copy(scheduleCharging = v) }
+                    DownloadScheduler.enqueueWork(context)
+                }
+                SwitchRow(
+                    Icons.Rounded.Bedtime, L.s(R.string.sched_night),
+                    L.s(R.string.sched_night_sub, DownloadScheduler.NIGHT_START, DownloadScheduler.NIGHT_END), s.scheduleNight
+                ) { v ->
+                    Settings.update { it.copy(scheduleNight = v) }
+                    DownloadScheduler.enqueueWork(context)
+                }
+                ChoiceRow(Icons.Rounded.BatterySaver, L.s(R.string.battery_opt), "", L.s(R.string.battery_opt_sub)) {
+                    openBatterySettings(context)
+                }
+            }
+        }
+
+        item {
+            Group(L.s(R.string.group_subs)) {
+                ChoiceRow(Icons.Rounded.Schedule, L.s(R.string.subs_interval), L.s(R.string.every_hours, s.subsIntervalHours)) {
+                    choice = Choice(
+                        L.s(R.string.subs_interval),
+                        listOf(1, 3, 6, 12, 24).map { it.toString() to L.s(R.string.every_hours, it) },
+                        s.subsIntervalHours.toString()
+                    ) { v ->
+                        Settings.update { it.copy(subsIntervalHours = v.toInt()) }
+                        SubscriptionStore.schedule(context, replace = true)
+                    }
+                }
+                SwitchRow(Icons.Rounded.NotificationsActive, L.s(R.string.subs_notify), L.s(R.string.subs_notify_sub), s.subsNotify) { v ->
+                    Settings.update { it.copy(subsNotify = v) }
+                }
+            }
+        }
+
+        item {
+            Group(L.s(R.string.group_storage)) {
+                InfoRow(Icons.Rounded.Folder, L.s(R.string.files_location), L.s(R.string.files_location_value))
+                ActionRow(Icons.Rounded.History, L.s(R.string.clear_history)) {
+                    Settings.clearHistory()
+                    vm.toast(L.s(R.string.history_cleared))
+                }
+            }
+        }
+
+        item {
+            Group(L.s(R.string.about)) {
+                ChoiceRow(Icons.Rounded.Info, L.s(R.string.about), "", L.s(R.string.about_sub)) { showAbout = true }
+                if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                    ActionRow(Icons.Rounded.Coffee, L.s(R.string.test_support_prompt)) { SupportPrompt.forceShow() }
+                }
+            }
+        }
+
+        item {
+            Text(
+                L.s(R.string.footer),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+            )
+        }
+    }
+
+    if (showAbout) AboutDialog(onDismiss = { showAbout = false })
+
+    choice?.let { c ->
+        AlertDialog(
+            onDismissRequest = { choice = null },
+            title = { Text(c.title) },
+            text = {
+                Column {
+                    c.options.forEach { (value, label) ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { choice = null; c.onPick(value) }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = value == c.selected, onClick = { choice = null; c.onPick(value) })
+                            Text(label, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choice = null }) { Text(L.s(R.string.close)) } },
+        )
+    }
+}
+
+@Composable
+private fun Group(title: String, content: @Composable () -> Unit) {
+    Column {
+        Text(
+            title.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = Brand.Pink,
+            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
+        )
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.padding(vertical = 6.dp)) { content() }
+        }
+    }
+}
+
+@Composable
+private fun RowIcon(icon: ImageVector) {
+    androidx.compose.foundation.layout.Box(
+        Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp)) }
+}
+
+@Composable
+private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RowIcon(icon)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                checkedThumbColor = Color.White
+            )
+        )
+    }
+}
+
+@Composable
+private fun ChoiceRow(icon: ImageVector, title: String, value: String, subtitle: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RowIcon(icon)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(value, style = MaterialTheme.typography.labelLarge, color = Brand.Pink)
+    }
+}
+
+@Composable
+private fun InfoRow(icon: ImageVector, title: String, value: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RowIcon(icon)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(icon: ImageVector, title: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RowIcon(icon)
+        Spacer(Modifier.width(14.dp))
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    }
+}
+
+private fun openBatterySettings(context: Context) {
+    val pm = context.getSystemService(PowerManager::class.java)
+    val intent = if (pm?.isIgnoringBatteryOptimizations(context.packageName) == true) {
+        Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+    } else {
+        Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))
+    }
+    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}

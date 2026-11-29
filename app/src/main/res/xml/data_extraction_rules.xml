@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kopia zapasowa (Android 12+): ustawienia, biblioteka, playlisty i subskrypcje.
+     Same pobrane pliki leżą w Movies/Music/Pictures i nie są częścią kopii aplikacji. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="." />
+        <include domain="file" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+        <include domain="file" path="." />
+    </device-transfer>
+</data-extraction-rules>

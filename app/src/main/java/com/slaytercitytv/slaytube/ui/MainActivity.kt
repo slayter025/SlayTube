@@ -1,0 +1,152 @@
+package com.slaytercitytv.slaytube.ui
+
+import android.Manifest
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.view.animation.AnticipateInterpolator
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.core.animation.doOnEnd
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.slaytercitytv.slaytube.R
+import com.slaytercitytv.slaytube.engine.Engine
+import com.slaytercitytv.slaytube.ui.theme.SlayTheme
+import com.slaytercitytv.slaytube.ui.theme.LocalLightTheme
+import androidx.compose.runtime.LaunchedEffect
+import com.slaytercitytv.slaytube.util.L
+import com.slaytercitytv.slaytube.util.Links
+import com.slaytercitytv.slaytube.util.LocaleHelper
+
+class MainActivity : ComponentActivity() {
+
+    private val vm: MainViewModel by viewModels()
+    private var pendingPaste = false
+
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Ekran powitalny: kryształowe logo na ciemnym tle, znika po starcie silnika (najwyżej 1,2 s)
+        val splash = installSplashScreen()
+        val started = SystemClock.uptimeMillis()
+        splash.setKeepOnScreenCondition {
+            Engine.state.value == Engine.State.Initializing && SystemClock.uptimeMillis() - started < 1200
+        }
+        splash.setOnExitAnimationListener { provider ->
+            val icon: View? = runCatching { provider.iconView }.getOrNull()
+            val root = provider.view
+            val set = AnimatorSet()
+            val fade = ObjectAnimator.ofFloat(root, View.ALPHA, 1f, 0f).setDuration(380)
+            if (icon != null) {
+                val sx = ObjectAnimator.ofFloat(icon, View.SCALE_X, 1f, 1.6f).setDuration(380)
+                val sy = ObjectAnimator.ofFloat(icon, View.SCALE_Y, 1f, 1.6f).setDuration(380)
+                set.playTogether(sx, sy, fade)
+            } else {
+                set.play(fade)
+            }
+            set.interpolator = AnticipateInterpolator(0.6f)
+            set.doOnEnd { provider.remove() }
+            set.start()
+        }
+
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (savedInstanceState == null) handleIntent(intent)
+        setContent {
+            SlayTheme {
+                // Ikony paska stanu dopasowane do motywu
+                val light = LocalLightTheme.current
+                LaunchedEffect(light) {
+                    val style = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    else SystemBarStyle.dark(Color.TRANSPARENT)
+                    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                }
+                AppRoot(vm)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        intent ?: return
+        val tab = intent.getIntExtra(EXTRA_TAB, -1)
+        if (tab >= 0) vm.tab = tab
+        if (intent.getBooleanExtra(EXTRA_LIBRARY_DOWNLOADS, false)) vm.libraryTab = LIBRARY_DOWNLOADS
+        when (intent.action) {
+            Intent.ACTION_SEND -> {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+                val url = Links.extract(text) ?: return
+                vm.tab = TAB_HOME
+                vm.openSheet(url)
+            }
+            Intent.ACTION_VIEW -> {
+                val url = intent.dataString ?: return
+                vm.tab = TAB_HOME
+                vm.openSheet(url)
+            }
+            ACTION_PASTE_DOWNLOAD -> {
+                // Schowek można odczytać dopiero, gdy okno ma fokus
+                vm.tab = TAB_HOME
+                pendingPaste = true
+                if (hasWindowFocus()) consumePaste()
+            }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && pendingPaste) consumePaste()
+    }
+
+    private fun consumePaste() {
+        pendingPaste = false
+        val text = runCatching {
+            getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+        }.getOrNull()
+        val url = text?.let { Links.extract(it) }
+        if (url != null) vm.openSheet(url) else vm.toast(L.s(R.string.clipboard_no_link))
+    }
+
+    companion object {
+        const val EXTRA_TAB = "tab"
+        const val EXTRA_LIBRARY_DOWNLOADS = "library_downloads"
+        const val ACTION_PASTE_DOWNLOAD = "com.slaytercitytv.slaytube.PASTE_DOWNLOAD"
+
+        const val TAB_HOME = 0
+        const val TAB_BROWSER = 1
+        const val TAB_NEW = 2
+        const val TAB_LIBRARY = 3
+        const val TAB_SETTINGS = 4
+
+        const val LIBRARY_DOWNLOADS = 0
+    }
+}

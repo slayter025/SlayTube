@@ -1,0 +1,36 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Kotlin
+.kotlin
+
+# Gotowe APK i paczki (wrzucane do GitHub Releases, nie do kodu)
+/app/release
+/app/debug
+*.apk
+*.aab
+
+# Klucze podpisu i hasła: NIGDY nie wysyłać do repozytorium
+*.jks
+*.keystore
+keystore.properties
+
+# Lokalne pliki pomocnicze
+build_log.txt
+
+# Moje skrypty pomocnicze (tylko lokalnie)
+build_slaytube.bat
+check16k.py
