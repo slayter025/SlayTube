@@ -122,7 +122,7 @@ fun UpdateDialog(release: AppRelease, onDismiss: () -> Unit) {
                         .verticalScroll(rememberScrollState())
                         .padding(12.dp)
                 ) {
-                    Text(cleanMarkdown(release.notes), style = MaterialTheme.typography.bodySmall)
+                    Text(cleanMarkdown(localizedNotes(release.notes, L.language)), style = MaterialTheme.typography.bodySmall)
                 }
             }
             Spacer(Modifier.height(18.dp))
@@ -184,6 +184,28 @@ fun UpdateDialog(release: AppRelease, onDismiss: () -> Unit) {
 }
 
 private val Brush3 = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Brand.Pink, Brand.Violet, Brand.Cyan))
+
+/**
+ * Opis wydania może mieć sekcje językowe oznaczone flagą w nagłówku, np. "## 🇵🇱 ...", "## 🇬🇧 ...", "## 🇪🇸 ...".
+ * Pokazujemy tylko sekcję w języku aplikacji (potem angielską, potem pierwszą). Opis bez flag pokazujemy w całości.
+ */
+internal fun localizedNotes(md: String, lang: String): String {
+    val flags = mapOf("🇵🇱" to "pl", "🇬🇧" to "en", "🇺🇸" to "en", "🇪🇸" to "es")
+    val sections = linkedMapOf<String, StringBuilder>()
+    var current: StringBuilder? = null
+    for (line in md.lines()) {
+        val t = line.trim()
+        val code = if (t.startsWith("#")) flags.entries.firstOrNull { t.contains(it.key) }?.value else null
+        when {
+            code != null -> current = sections.getOrPut(code) { StringBuilder() }
+            t == "---" || t == "***" -> current = null // separator kończy sekcję językową
+            current != null -> current.appendLine(line)
+        }
+    }
+    if (sections.isEmpty()) return md
+    val pick = sections[lang] ?: sections["en"] ?: sections.values.first()
+    return pick.toString().trim()
+}
 
 /** Lista zmian z GitHuba jest w Markdown; pokazujemy ją jako zwykły tekst. */
 private fun cleanMarkdown(md: String): String = md.lines().joinToString("\n") { line ->
