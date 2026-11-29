@@ -1,6 +1,7 @@
 package com.slaytercitytv.slaytube.player
 
 import kotlinx.coroutines.CoroutineScope
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** Wyłącznik czasowy: zatrzymuje odtwarzanie po czasie albo na końcu utworu. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object SleepTimer {
     data class State(val endAt: Long? = null, val endOfTrack: Boolean = false) {
         val active: Boolean get() = endAt != null || endOfTrack
@@ -26,7 +28,7 @@ object SleepTimer {
         val end = System.currentTimeMillis() + minutes * 60_000L
         _state.value = State(endAt = end)
         job = scope.launch {
-            delay(minutes * 60_000L)
+            delay(minutes.minutes)
             PlaybackService.player?.pause()
             _state.value = State()
         }

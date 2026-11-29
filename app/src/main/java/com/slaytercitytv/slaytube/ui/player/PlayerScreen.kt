@@ -2,70 +2,68 @@
 
 package com.slaytercitytv.slaytube.ui.player
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.foundation.border
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
 import android.graphics.BitmapFactory
+import kotlin.time.Duration.Companion.milliseconds
 import android.view.ViewGroup
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.slaytercitytv.slaytube.player.SleepTimer
-import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
@@ -93,6 +91,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -108,6 +107,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -117,6 +117,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.player.PlaybackService
+import com.slaytercitytv.slaytube.player.SleepTimer
 import com.slaytercitytv.slaytube.ui.theme.Brand
 import com.slaytercitytv.slaytube.util.L
 import kotlinx.coroutines.delay
@@ -220,7 +221,7 @@ fun PlayerScreen(
         while (player != null) {
             state.position = player.currentPosition.coerceAtLeast(0)
             state.buffered = player.bufferedPosition.coerceAtLeast(0)
-            delay(250)
+            delay(250.milliseconds)
         }
     }
 
@@ -278,7 +279,7 @@ private fun VideoSurface(
     var seekFlashTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(seekFlashTick) {
         if (seekFlash != 0) {
-            delay(650)
+            delay(650.milliseconds)
             seekFlash = 0
         }
     }
@@ -551,7 +552,7 @@ private fun VideoFullscreen(
     var interaction by remember { mutableIntStateOf(0) }
     LaunchedEffect(controls, state.isPlaying, interaction) {
         if (controls && state.isPlaying) {
-            delay(3500)
+            delay(3500.milliseconds)
             controls = false
         }
     }
@@ -954,7 +955,6 @@ private fun RoundIcon(icon: ImageVector, desc: String, size: Dp, enabled: Boolea
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SeekBar(player: Player, state: PlayerUiState, onInteract: () -> Unit) {
     var dragging by remember { mutableStateOf(false) }
@@ -1083,7 +1083,7 @@ private fun SleepButton(onInteract: () -> Unit) {
     LaunchedEffect(timer) {
         while (timer.endAt != null) {
             now = System.currentTimeMillis()
-            delay(1000)
+            delay(1000.milliseconds)
         }
     }
     Box {
@@ -1149,7 +1149,7 @@ private fun QueueSheet(player: Player, state: PlayerUiState, onDismiss: () -> Un
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
         )
-        val count = state.itemCount + version * 0
+        val count = remember(version, state.itemCount) { state.itemCount }
         androidx.compose.foundation.lazy.LazyColumn(
             Modifier
                 .fillMaxWidth()

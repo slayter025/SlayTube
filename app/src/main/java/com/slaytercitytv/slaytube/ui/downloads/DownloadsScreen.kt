@@ -1,11 +1,9 @@
 package com.slaytercitytv.slaytube.ui.downloads
 
-import com.slaytercitytv.slaytube.util.L
-import com.slaytercitytv.slaytube.R
 import android.content.ActivityNotFoundException
+import androidx.core.net.toUri
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -39,11 +38,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.BugReport
-import com.slaytercitytv.slaytube.util.ErrorLogs
-import com.slaytercitytv.slaytube.util.ReportRequest
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -71,12 +67,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.data.DownloadKind
 import com.slaytercitytv.slaytube.data.DownloadStore
 import com.slaytercitytv.slaytube.data.DownloadTask
 import com.slaytercitytv.slaytube.data.TaskStatus
-import com.slaytercitytv.slaytube.download.DownloadService
 import com.slaytercitytv.slaytube.download.DownloadScheduler
+import com.slaytercitytv.slaytube.download.DownloadService
 import com.slaytercitytv.slaytube.download.MediaSaver
 import com.slaytercitytv.slaytube.ui.MainViewModel
 import com.slaytercitytv.slaytube.ui.components.GradientIcon
@@ -86,7 +83,10 @@ import com.slaytercitytv.slaytube.ui.components.SectionTitle
 import com.slaytercitytv.slaytube.ui.components.Thumbnail
 import com.slaytercitytv.slaytube.ui.player.PlayerActivity
 import com.slaytercitytv.slaytube.ui.theme.Brand
+import com.slaytercitytv.slaytube.util.ErrorLogs
 import com.slaytercitytv.slaytube.util.Fmt
+import com.slaytercitytv.slaytube.util.L
+import com.slaytercitytv.slaytube.util.ReportRequest
 
 @Composable
 fun DownloadsScreen(vm: MainViewModel) {
@@ -132,7 +132,7 @@ fun DownloadsScreen(vm: MainViewModel) {
         }
 
         if (active.isNotEmpty()) {
-            item(key = "active_t") { SectionTitle(L.s(R.string.in_progress, active.size)) }
+            item(key = "active_t") { SectionTitle(L.s(R.string.section_in_progress, active.size)) }
             items(active, key = { it.id }) { t ->
                 ActiveCard(t, onCancel = { DownloadService.cancel(context, t.id) })
             }
@@ -456,7 +456,7 @@ private fun play(context: Context, t: DownloadTask) {
 private fun openExternal(context: Context, t: DownloadTask) {
     val f = t.outputs.firstOrNull() ?: return
     val i = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(Uri.parse(f.uri), f.mime)
+        .setDataAndType(f.uri.toUri(), f.mime)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
         context.startActivity(Intent.createChooser(i, L.s(R.string.open_with)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -469,11 +469,11 @@ private fun share(context: Context, t: DownloadTask) {
     val i = if (t.outputs.size == 1) {
         Intent(Intent.ACTION_SEND)
             .setType(t.outputs[0].mime)
-            .putExtra(Intent.EXTRA_STREAM, Uri.parse(t.outputs[0].uri))
+            .putExtra(Intent.EXTRA_STREAM, t.outputs[0].uri.toUri())
     } else {
         Intent(Intent.ACTION_SEND_MULTIPLE)
             .setType("*/*")
-            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(t.outputs.map { Uri.parse(it.uri) }))
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(t.outputs.map { it.uri.toUri() }))
     }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(i, L.s(R.string.share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

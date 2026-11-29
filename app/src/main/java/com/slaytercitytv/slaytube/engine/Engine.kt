@@ -1,9 +1,10 @@
 package com.slaytercitytv.slaytube.engine
 
-import com.slaytercitytv.slaytube.util.L
-import com.slaytercitytv.slaytube.R
 import android.content.Context
+import android.annotation.SuppressLint
+import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.data.Settings
+import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.cleanError
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -24,6 +25,8 @@ import kotlinx.coroutines.withContext
  * Przy starcie aplikacja może sama zaktualizować yt-dlp do najnowszej wersji z GitHuba,
  * dzięki czemu zawsze działa aktualny kod z yt_dlp/extractor/youtube.
  */
+// Trzyma tylko applicationContext (żyje tyle co aplikacja), więc nie ma wycieku pamięci
+@SuppressLint("StaticFieldLeak")
 object Engine {
     sealed interface State {
         data object Initializing : State
@@ -63,7 +66,7 @@ object Engine {
     suspend fun mediaModuleVersion(): String? = withContext(Dispatchers.IO) {
         mediaVersionCache?.let { return@withContext it }
         awaitReady()
-        val req = com.yausername.youtubedl_android.YoutubeDLRequest(emptyList<String>()).apply { addOption("-v") }
+        val req = com.yausername.youtubedl_android.YoutubeDLRequest(emptyList()).apply { addOption("-v") }
         val text = try {
             val r = YoutubeDL.getInstance().execute(req)
             r.err + "\n" + r.out

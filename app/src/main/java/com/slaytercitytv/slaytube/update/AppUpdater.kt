@@ -1,8 +1,9 @@
 package com.slaytercitytv.slaytube.update
 
 import android.content.Context
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -61,7 +62,7 @@ object AppUpdater {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val last = prefs.getLong("last_check", 0)
         if (System.currentTimeMillis() - last < CHECK_EVERY) return
-        prefs.edit().putLong("last_check", System.currentTimeMillis()).apply()
+        prefs.edit { putLong("last_check", System.currentTimeMillis()) }
         val r = runCatching { fetchLatest() }.getOrNull() ?: return
         if (isNewer(r.version, AppConfig.versionName(context))) {
             _state.value = UpdateState.Available(r)
@@ -191,7 +192,7 @@ object AppUpdater {
     fun openInstallPermission(context: Context) {
         runCatching {
             context.startActivity(
-                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, ("package:" + context.packageName).toUri())
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }

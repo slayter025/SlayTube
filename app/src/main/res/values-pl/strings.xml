@@ -2,7 +2,6 @@
 <resources>
     <string name="nav_explore">Odkrywaj</string>
     <string name="nav_browser">Przeglądarka</string>
-    <string name="nav_downloads">Pobrane</string>
     <string name="nav_settings">Ustawienia</string>
     <string name="engine_starting">Uruchamianie silnika</string>
     <string name="engine_updating_short">Aktualizacja silnika</string>
@@ -24,7 +23,6 @@
     <string name="action_download">Pobierz</string>
     <string name="cd_hide">Ukryj</string>
     <string name="results_for">Wyniki: %1$s</string>
-    <string name="action_clear">Wyczyść</string>
     <string name="recent_searches">Ostatnie wyszukiwania</string>
     <string name="hero_title">Pobieraj wszystko z YouTube</string>
     <string name="hero_text">Wyszukaj film, wklej link, udostępnij z aplikacji YouTube albo przeglądaj stronę w zakładce Przeglądarka i kliknij Pobierz.</string>
@@ -49,7 +47,7 @@
     <string name="live">NA ŻYWO</string>
     <string name="playlist_count">PLAYLISTA • %1$d</string>
     <string name="analyzing_title">SlayTube analizuje film</string>
-    <string name="analyzing_sub">Pobieranie listy formatów z YouTube...</string>
+    <string name="analyzing_sub">Pobieranie listy formatów z YouTube…</string>
     <string name="tab_video">Wideo</string>
     <string name="tab_music">Muzyka</string>
     <string name="tab_cover">Okładka</string>
@@ -60,7 +58,6 @@
     <string name="mp4_sub">najlepsza zgodność</string>
     <string name="mkv_sub">bez konwersji</string>
     <string name="chip_subtitles">Napisy</string>
-    <string name="chip_cover">Okładka</string>
     <string name="chip_album_cover">Okładka albumu</string>
     <string name="fmt_mp3_sub">uniwersalny</string>
     <string name="fmt_m4a_sub">AAC, oryginał</string>
@@ -77,7 +74,6 @@
     <string name="kbps">kbps</string>
     <string name="downloads_title">Pobrane</string>
     <string name="cd_clear_list">Wyczyść listę</string>
-    <string name="in_progress">W toku (%1$d)</string>
     <string name="failed">Nieudane</string>
     <string name="filter_all">Wszystko</string>
     <string name="filter_video">Wideo</string>
@@ -127,7 +123,7 @@
     <string name="post_fix_audio">Naprawa pliku audio</string>
     <string name="post_thumb_dl">Pobieranie miniatury</string>
     <string name="post_thumb_write">Zapisywanie miniatury</string>
-    <string name="notif_tasks">Pobieranie: %1$d zadań</string>
+    <string name="notif_tasks">Aktywne pobrania: %1$d</string>
     <string name="notif_done">Pobrano • %1$s</string>
     <string name="notif_failed">Nie udało się pobrać</string>
     <string name="system_timeout">System przerwał długie pobieranie</string>
@@ -152,8 +148,8 @@
     <string name="views_fmt">%1$s wyświetleń</string>
     <string name="settings_title">Ustawienia</string>
     <string name="engine_card_title">Silnik SlayTube</string>
-    <string name="engine_status_starting">Uruchamianie...</string>
-    <string name="engine_status_updating">Pobieranie nowej wersji...</string>
+    <string name="engine_status_starting">Uruchamianie…</string>
+    <string name="engine_status_updating">Pobieranie nowej wersji…</string>
     <string name="engine_status_version">Wersja %1$s</string>
     <string name="engine_status_unknown">nieznana</string>
     <string name="engine_status_error">Błąd: %1$s</string>
@@ -170,7 +166,6 @@
     <string name="client_auto">Automatyczny (zalecany)</string>
     <string name="client_default_plus">Domyślny + zapasowi</string>
     <string name="client_mweb">Mobilna strona</string>
-    <string name="group_language">Język</string>
     <string name="language">Język aplikacji</string>
     <string name="lang_system">Systemowy</string>
     <string name="group_defaults">Domyślne pobieranie</string>
@@ -234,7 +229,7 @@
     <string name="about_app_version">Wersja aplikacji</string>
     <string name="about_engine_version">Silnik</string>
     <string name="about_media_version">Moduł multimediów</string>
-    <string name="about_checking">sprawdzanie...</string>
+    <string name="about_checking">sprawdzanie…</string>
     <string name="about_unknown">nieznana</string>
     <string name="about_why_title">Dlaczego powstała</string>
     <string name="about_why">SlayTube powstał jako moje narzędzie do wygodnego zapisywania filmów i muzyki z YouTube na telefonie: bez reklam, bez podejrzanych stron i bez przeklejania linków między aplikacjami. Teraz udostępniam go za darmo mojej społeczności.</string>
@@ -376,7 +371,7 @@
     <string name="widget_stats_week">W tym tygodniu: %1$s, %2$s</string>
     <string name="widget_stats_all">Łącznie: %1$s, %2$s</string>
     <string name="widget_stats_free">Wolne: %1$s z %2$s</string>
-    <string name="clip_loading">Ładowanie podglądu...</string>
+    <string name="clip_loading">Ładowanie podglądu…</string>
     <string name="clip_preview_error">Podgląd niedostępny: %1$s. Zakres nadal możesz ustawić.</string>
     <string name="clip_start">Początek</string>
     <string name="clip_end">Koniec</string>
@@ -405,7 +400,7 @@
     <string name="report_settings_sub">Coś nie działa? Wyślij zgłoszenie mailem</string>
     <string name="report_this">Zgłoś ten błąd</string>
     <string name="report_what">Co się stało? (opcjonalnie)</string>
-    <string name="report_what_hint">Np. pobieranie zatrzymuje się na 50% przy każdym teledysku</string>
+    <string name="report_what_hint">Np. pobieranie zatrzymuje się w połowie przy każdym teledysku</string>
     <string name="report_include_tech">Dołącz informacje techniczne</string>
     <string name="report_include_url">Dołącz link do filmu</string>
     <string name="report_preview">Pokaż, co zostanie wysłane</string>
@@ -450,6 +445,7 @@
     <string name="about_legal">SlayTube nie jest powiązany z YouTube ani Google. Pobieraj tylko treści, do których masz prawo, np. własne filmy lub materiały udostępnione przez autorów. Za przestrzeganie praw autorskich odpowiadasz Ty.</string>
     <string name="about_f8">Biblioteka muzyczna, playlisty, subskrypcje kanałów i widżety</string>
     <string name="about_source">Kod źródłowy</string>
+    <string name="section_in_progress">W toku (%1$d)</string>
     <plurals name="files">
         <item quantity="one">%d plik</item>
         <item quantity="few">%d pliki</item>
@@ -461,12 +457,6 @@
         <item quantity="few">Masz już %d pobrania!</item>
         <item quantity="many">Masz już %d pobrań!</item>
         <item quantity="other">Masz już %d pobrania!</item>
-    </plurals>
-    <plurals name="support_stats">
-        <item quantity="one">%d pobranie ze SlayTube</item>
-        <item quantity="few">%d pobrania ze SlayTube</item>
-        <item quantity="many">%d pobrań ze SlayTube</item>
-        <item quantity="other">%d pobrania ze SlayTube</item>
     </plurals>
     <plurals name="tracks">
         <item quantity="one">%d utwór</item>

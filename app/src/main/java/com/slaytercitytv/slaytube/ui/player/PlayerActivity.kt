@@ -1,6 +1,7 @@
 package com.slaytercitytv.slaytube.ui.player
 
 import android.app.PendingIntent
+import androidx.core.net.toUri
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
 import android.content.BroadcastReceiver
@@ -13,7 +14,6 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.Icon
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
@@ -141,13 +141,13 @@ class PlayerActivity : ComponentActivity() {
                 .setMediaId("$i:$u")
                 .setUri(u)
                 .setRequestMetadata(
-                    MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(u)).setExtras(extras).build()
+                    MediaItem.RequestMetadata.Builder().setMediaUri(u.toUri()).setExtras(extras).build()
                 )
                 .setMediaMetadata(
                     MediaMetadata.Builder()
                         .setTitle(itemTitle)
                         .setArtist(itemArtist)
-                        .setArtworkUri(itemArt?.let { Uri.parse(it) })
+                        .setArtworkUri(itemArt?.toUri())
                         .setExtras(bundleOf(PlaybackService.EXTRA_IS_AUDIO to audio))
                         .build()
                 )

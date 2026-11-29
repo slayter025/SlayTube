@@ -1,8 +1,8 @@
 package com.slaytercitytv.slaytube.ui.components
 
-import com.slaytercitytv.slaytube.R
-import com.slaytercitytv.slaytube.util.L
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -49,7 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.ui.theme.Brand
+import com.slaytercitytv.slaytube.util.L
 
 @Composable
 fun GradientButton(
@@ -315,19 +317,13 @@ fun StatusDot(color: Color, modifier: Modifier = Modifier) {
 
 /** Logo aplikacji (kryształ) w kształcie zaokrąglonego kwadratu, jak ikona na pulpicie. */
 @Composable
-fun AppLogo(size: Dp = 40.dp, modifier: Modifier = Modifier) {
+fun AppLogo(modifier: Modifier = Modifier, size: Dp = 40.dp) {
     Box(
         modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.28f))
     ) {
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(com.slaytercitytv.slaytube.R.drawable.ic_launcher_background),
-            null, Modifier.fillMaxSize()
-        )
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(com.slaytercitytv.slaytube.R.drawable.ic_launcher_foreground),
-            null, Modifier.fillMaxSize()
-        )
+        Image(painterResource(R.drawable.ic_launcher_background), null, Modifier.fillMaxSize())
+        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
     }
 }

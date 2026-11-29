@@ -1,9 +1,9 @@
 package com.slaytercitytv.slaytube.util
 
 import android.content.Context
+import androidx.core.net.toUri
 import android.content.Intent
 import android.media.RingtoneManager
-import android.net.Uri
 import android.provider.Settings
 
 /** Ustawianie pobranego utworu jako dzwonek, alarm lub dźwięk powiadomienia. */
@@ -16,7 +16,7 @@ object Ringtones {
 
     /** Otwiera ekran systemowy, na którym użytkownik pozwala aplikacji zmieniać ustawienia systemu. */
     fun requestPermission(context: Context) {
-        val i = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName))
+        val i = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, ("package:" + context.packageName).toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(i) }
     }
@@ -28,7 +28,7 @@ object Ringtones {
             return false
         }
         return runCatching {
-            RingtoneManager.setActualDefaultRingtoneUri(context, type, Uri.parse(uri))
+            RingtoneManager.setActualDefaultRingtoneUri(context, type, uri.toUri())
         }.isSuccess
     }
 }

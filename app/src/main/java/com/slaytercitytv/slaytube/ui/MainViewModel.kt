@@ -1,7 +1,5 @@
 package com.slaytercitytv.slaytube.ui
 
-import com.slaytercitytv.slaytube.util.L
-import com.slaytercitytv.slaytube.R
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -9,19 +7,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.data.DownloadSpec
 import com.slaytercitytv.slaytube.data.DownloadStore
 import com.slaytercitytv.slaytube.data.DownloadTask
 import com.slaytercitytv.slaytube.data.MediaInfo
 import com.slaytercitytv.slaytube.data.SearchItem
 import com.slaytercitytv.slaytube.data.Settings
-import com.slaytercitytv.slaytube.data.TaskStatus
-import com.slaytercitytv.slaytube.download.DownloadService
-import com.slaytercitytv.slaytube.download.DownloadScheduler
 import com.slaytercitytv.slaytube.data.SubscriptionStore
+import com.slaytercitytv.slaytube.data.TaskStatus
+import com.slaytercitytv.slaytube.download.DownloadScheduler
+import com.slaytercitytv.slaytube.download.DownloadService
 import com.slaytercitytv.slaytube.engine.Engine
 import com.slaytercitytv.slaytube.engine.YtDlp
 import com.slaytercitytv.slaytube.ui.player.PlayerActivity
+import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.Links
 import com.slaytercitytv.slaytube.util.cleanError
 import kotlinx.coroutines.CancellationException

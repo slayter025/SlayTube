@@ -1,6 +1,10 @@
 package com.slaytercitytv.slaytube.widget
 
 import android.content.Context
+import android.annotation.SuppressLint
+import kotlin.time.Duration.Companion.milliseconds
+import androidx.core.graphics.scale
+import androidx.core.content.edit
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.core.graphics.drawable.toBitmap
@@ -75,7 +79,7 @@ object PlayerWidgetState {
         if (!force && now - lastSave < 700) {
             if (pending?.isActive != true) {
                 pending = scope.launch {
-                    delay(800)
+                    delay(800.milliseconds)
                     launch(Dispatchers.Main) { onPlayerChanged(context, player, force = true) }
                 }
             }
@@ -84,16 +88,16 @@ object PlayerWidgetState {
         lastSave = now
         val m = player.mediaMetadata
         val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
-        prefs(context).edit()
-            .putBoolean("active", player.mediaItemCount > 0)
-            .putString("title", m.title?.toString().orEmpty())
-            .putString("artist", m.artist?.toString().orEmpty())
-            .putBoolean("playing", player.isPlaying)
-            .putLong("position", player.currentPosition.coerceAtLeast(0))
-            .putLong("duration", duration)
-            .putBoolean("hasPrev", player.hasPreviousMediaItem())
-            .putBoolean("hasNext", player.hasNextMediaItem())
-            .apply()
+        prefs(context).edit {
+            putBoolean("active", player.mediaItemCount > 0)
+            putString("title", m.title?.toString().orEmpty())
+            putString("artist", m.artist?.toString().orEmpty())
+            putBoolean("playing", player.isPlaying)
+            putLong("position", player.currentPosition.coerceAtLeast(0))
+            putLong("duration", duration)
+            putBoolean("hasPrev", player.hasPreviousMediaItem())
+            putBoolean("hasNext", player.hasNextMediaItem())
+        }
 
         val data = m.artworkData
         val uri = m.artworkUri?.toString()
@@ -105,7 +109,7 @@ object PlayerWidgetState {
             if (artChanged) {
                 val bmp = when {
                     data != null -> runCatching { BitmapFactory.decodeByteArray(data, 0, data.size) }.getOrNull()
-                        ?.let { Bitmap.createScaledBitmap(it, 256, 256 * it.height / it.width.coerceAtLeast(1), true) }
+                        ?.let { it.scale(256, 256 * it.height / it.width.coerceAtLeast(1)) }
                     uri != null -> loadWidgetBitmap(app, uri, 256, 256)
                     else -> null
                 }
@@ -118,13 +122,18 @@ object PlayerWidgetState {
     }
 
     fun onPlayerReleased(context: Context) {
-        prefs(context).edit().putBoolean("active", false).putBoolean("playing", false).apply()
+        prefs(context).edit {
+            putBoolean("active", false)
+            putBoolean("playing", false)
+        }
         val app = context.applicationContext
         scope.launch { runCatching { PlayerWidget().updateAll(app) } }
     }
 }
 
 /** Odświeżanie widżetów po zmianach w danych aplikacji (z ograniczeniem częstotliwości). */
+// Trzyma tylko applicationContext (żyje tyle co aplikacja), więc nie ma wycieku pamięci
+@SuppressLint("StaticFieldLeak")
 object WidgetUpdater {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var downloadsJob: Job? = null
@@ -143,7 +152,7 @@ object WidgetUpdater {
         lastProgress = now
         downloadsJob?.cancel()
         downloadsJob = scope.launch {
-            delay(if (important) 300 else 100)
+            delay(if (important) 300.milliseconds else 100.milliseconds)
             runCatching { ProgressWidget().updateAll(app) }
             if (important) {
                 runCatching { RecentWidget().updateAll(app) }

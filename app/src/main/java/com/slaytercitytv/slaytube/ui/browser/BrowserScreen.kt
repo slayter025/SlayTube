@@ -1,7 +1,5 @@
 package com.slaytercitytv.slaytube.ui.browser
 
-import com.slaytercitytv.slaytube.util.L
-import com.slaytercitytv.slaytube.R
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.view.View
@@ -12,8 +10,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -62,9 +58,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.ui.MainViewModel
 import com.slaytercitytv.slaytube.ui.components.GradientProgress
 import com.slaytercitytv.slaytube.ui.theme.Brand
+import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.Links
 
 private const val HOME = "https://m.youtube.com/"
@@ -184,7 +184,7 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
 
                         // Blokowanie reklam przed startem kodu YouTube (gdy WebView to obsługuje)
                         val earlySupported = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
-                        if (earlySupported) {
+                        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                             runCatching {
                                 WebViewCompat.addDocumentStartJavaScript(
                                     this, AdBlock.earlyScript, setOf("https://*.youtube.com", "https://youtube.com")

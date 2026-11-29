@@ -1,6 +1,7 @@
 package com.slaytercitytv.slaytube.util
 
 import android.content.ClipData
+import androidx.core.net.toUri
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -128,7 +129,7 @@ object Reports {
     /** Mail z gotową treścią; długi log idzie jako załącznik. */
     fun sendEmail(context: Context, subject: String, body: String): Boolean {
         // Bez aplikacji pocztowej systemowe okno byłoby puste; lepiej od razu podpowiedzieć inne opcje
-        val mailApps = context.packageManager.queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), 0)
+        val mailApps = context.packageManager.queryIntentActivities(Intent(Intent.ACTION_SENDTO, "mailto:".toUri()), 0)
         if (mailApps.isEmpty()) return false
         val short = body.length <= 6000
         val text = if (short) body else body.take(5500) + "\n\n" + L.s(R.string.report_log_attached)
@@ -144,7 +145,7 @@ object Reports {
                 }
             }
             // Pokaż tylko aplikacje pocztowe
-            selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+            selector = Intent(Intent.ACTION_SENDTO, "mailto:".toUri())
         }
         return runCatching {
             context.startActivity(Intent.createChooser(intent, L.s(R.string.report_send_email)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

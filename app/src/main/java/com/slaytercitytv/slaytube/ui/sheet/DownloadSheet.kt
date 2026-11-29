@@ -2,13 +2,12 @@
 
 package com.slaytercitytv.slaytube.ui.sheet
 
-import com.slaytercitytv.slaytube.util.L
-import com.slaytercitytv.slaytube.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,27 +27,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Photo
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material.icons.rounded.ContentCut
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.IconButton
-import androidx.compose.foundation.clickable
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -73,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.data.DownloadKind
 import com.slaytercitytv.slaytube.data.DownloadSpec
 import com.slaytercitytv.slaytube.data.MediaInfo
@@ -84,6 +83,7 @@ import com.slaytercitytv.slaytube.ui.components.Pill
 import com.slaytercitytv.slaytube.ui.components.Shimmer
 import com.slaytercitytv.slaytube.ui.theme.Brand
 import com.slaytercitytv.slaytube.util.Fmt
+import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.Links
 
 private val audioFormats = listOf("mp3", "m4a", "opus", "flac", "wav")

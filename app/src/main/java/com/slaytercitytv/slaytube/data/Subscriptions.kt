@@ -112,14 +112,6 @@ object SubscriptionStore {
         }.getOrDefault(emptyList())
     }
 
-    val newCount: Int get() = _feed.value.count { it.isNew }
-
-    fun isSubscribed(url: String?): Boolean {
-        url ?: return false
-        val u = url.trimEnd('/')
-        return _subs.value.any { it.url.trimEnd('/') == u }
-    }
-
     /** Dodaje kanał: pobiera jego najnowsze filmy i pokazuje kilka w zakładce "Nowe". */
     suspend fun subscribe(url: String): Subscription = mutex.withLock {
         val feed = YtDlp.channelFeed(url)

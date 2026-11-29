@@ -1,7 +1,7 @@
 package com.slaytercitytv.slaytube.ui.settings
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,7 +92,7 @@ fun LicensesDialog(onDismiss: () -> Unit) {
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
                                 .clickable {
                                     runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(lib.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, lib.url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                     }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),

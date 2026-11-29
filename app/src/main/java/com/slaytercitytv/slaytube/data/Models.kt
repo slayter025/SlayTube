@@ -1,8 +1,8 @@
 package com.slaytercitytv.slaytube.data
 
-import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.util.Fmt
+import com.slaytercitytv.slaytube.util.L
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -53,7 +53,7 @@ data class DownloadSpec(
     val clipStart: Long = -1,
     val clipEnd: Long = -1,
 ) {
-    val hasClip: Boolean get() = clipStart >= 0 && clipEnd > clipStart
+    val hasClip: Boolean get() = clipStart in 0..<clipEnd
 
     fun label(): String = baseLabel() + if (hasClip) " • ${Fmt.eta(clipStart)}-${Fmt.eta(clipEnd)}" else ""
 

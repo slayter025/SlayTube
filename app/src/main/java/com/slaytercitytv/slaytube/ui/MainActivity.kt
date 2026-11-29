@@ -19,13 +19,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.engine.Engine
-import com.slaytercitytv.slaytube.ui.theme.SlayTheme
 import com.slaytercitytv.slaytube.ui.theme.LocalLightTheme
-import androidx.compose.runtime.LaunchedEffect
+import com.slaytercitytv.slaytube.ui.theme.SlayTheme
 import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.Links
 import com.slaytercitytv.slaytube.util.LocaleHelper

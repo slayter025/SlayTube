@@ -1,58 +1,32 @@
 package com.slaytercitytv.slaytube.ui
 
-import com.slaytercitytv.slaytube.util.L
-import com.slaytercitytv.slaytube.R
+import android.content.Intent
+import androidx.core.net.toUri
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Coffee
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.input.pointer.pointerInput
-import com.slaytercitytv.slaytube.data.Settings
-import com.slaytercitytv.slaytube.update.AppUpdater
-import com.slaytercitytv.slaytube.util.CrashReporter
-import com.slaytercitytv.slaytube.util.ReportRequest
-import kotlinx.coroutines.launch
-import androidx.compose.ui.unit.dp
-import android.content.Intent
-import android.net.Uri
-import com.slaytercitytv.slaytube.data.SubscriptionStore
-import com.slaytercitytv.slaytube.data.SupportPrompt
-import com.slaytercitytv.slaytube.ui.feed.FeedScreen
-import com.slaytercitytv.slaytube.ui.library.LibraryScreen
-import com.slaytercitytv.slaytube.ui.theme.Brand
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -60,23 +34,41 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.data.DownloadStore
+import com.slaytercitytv.slaytube.data.Settings
+import com.slaytercitytv.slaytube.data.SubscriptionStore
+import com.slaytercitytv.slaytube.data.SupportPrompt
 import com.slaytercitytv.slaytube.ui.browser.BrowserScreen
+import com.slaytercitytv.slaytube.ui.feed.FeedScreen
 import com.slaytercitytv.slaytube.ui.home.HomeScreen
+import com.slaytercitytv.slaytube.ui.library.LibraryScreen
 import com.slaytercitytv.slaytube.ui.settings.SettingsScreen
 import com.slaytercitytv.slaytube.ui.sheet.DownloadSheet
+import com.slaytercitytv.slaytube.ui.theme.Brand
+import com.slaytercitytv.slaytube.update.AppUpdater
+import com.slaytercitytv.slaytube.util.CrashReporter
+import com.slaytercitytv.slaytube.util.L
+import com.slaytercitytv.slaytube.util.ReportRequest
+import kotlinx.coroutines.launch
 
 private data class Dest(val label: String, val icon: ImageVector)
 
@@ -252,7 +244,7 @@ fun AppRoot(vm: MainViewModel) {
                         scope.launch { drawerState.close() }
                         runCatching {
                             context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://buycoffee.to/slayter")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                Intent(Intent.ACTION_VIEW, "https://buycoffee.to/slayter".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
                         }
                     },
@@ -308,7 +300,7 @@ fun AppRoot(vm: MainViewModel) {
                 SupportPrompt.dismiss()
                 runCatching {
                     context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse("https://buycoffee.to/slayter")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        Intent(Intent.ACTION_VIEW, "https://buycoffee.to/slayter".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
                 }
             },

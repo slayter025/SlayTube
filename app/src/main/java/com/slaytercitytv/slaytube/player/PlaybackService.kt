@@ -8,7 +8,6 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import com.slaytercitytv.slaytube.widget.PlayerWidgetState
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -25,6 +24,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.slaytercitytv.slaytube.data.Settings
 import com.slaytercitytv.slaytube.ui.player.PlayerActivity
 import com.slaytercitytv.slaytube.util.LocaleHelper
+import com.slaytercitytv.slaytube.widget.PlayerWidgetState
 
 /**
  * Serwis odtwarzania: trzyma odtwarzacz poza ekranem, więc film i muzyka grają dalej po wyjściu
@@ -115,7 +115,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         ticker?.let { handler.removeCallbacks(it) }
         SleepTimer.cancel()
-        Companion.player = null
+        player = null
         PlayerWidgetState.onPlayerReleased(this)
         session?.run {
             player.release()

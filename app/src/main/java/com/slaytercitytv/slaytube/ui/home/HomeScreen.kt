@@ -2,15 +2,9 @@
 
 package com.slaytercitytv.slaytube.ui.home
 
-import com.slaytercitytv.slaytube.util.L
-import com.slaytercitytv.slaytube.R
 import android.content.ClipboardManager
+import kotlin.time.Duration.Companion.milliseconds
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,7 +38,6 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
@@ -80,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.data.DownloadStore
 import com.slaytercitytv.slaytube.data.SearchItem
 import com.slaytercitytv.slaytube.data.Settings
@@ -87,15 +81,16 @@ import com.slaytercitytv.slaytube.data.TaskStatus
 import com.slaytercitytv.slaytube.engine.Engine
 import com.slaytercitytv.slaytube.ui.MainActivity
 import com.slaytercitytv.slaytube.ui.MainViewModel
+import com.slaytercitytv.slaytube.ui.components.AppLogo
 import com.slaytercitytv.slaytube.ui.components.ErrorCard
 import com.slaytercitytv.slaytube.ui.components.GradientIcon
-import com.slaytercitytv.slaytube.ui.components.AppLogo
 import com.slaytercitytv.slaytube.ui.components.Shimmer
 import com.slaytercitytv.slaytube.ui.components.StatusDot
 import com.slaytercitytv.slaytube.ui.components.Thumbnail
 import com.slaytercitytv.slaytube.ui.theme.Brand
 import com.slaytercitytv.slaytube.ui.theme.gradient
 import com.slaytercitytv.slaytube.util.Fmt
+import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.Links
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -122,7 +117,7 @@ fun HomeScreen(vm: MainViewModel) {
 
     LifecycleResumeEffect(Unit) {
         val job = scope.launch {
-            delay(400) // schowek jest dostępny dopiero po uzyskaniu fokusu okna
+            delay(400.milliseconds) // schowek jest dostępny dopiero po uzyskaniu fokusu okna
             clipUrl = readClipboardUrl(context)
         }
         onPauseOrDispose { job.cancel() }
@@ -197,7 +192,7 @@ private fun Header(onMenu: (() -> Unit)?) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onMenu != null) {
-            androidx.compose.material3.IconButton(onClick = onMenu, modifier = Modifier.padding(end = 4.dp)) {
+            IconButton(onClick = onMenu, modifier = Modifier.padding(end = 4.dp)) {
                 Icon(Icons.Rounded.Menu, L.s(R.string.cd_menu))
             }
         }

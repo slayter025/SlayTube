@@ -1,6 +1,7 @@
 package com.slaytercitytv.slaytube.util
 
 import android.app.Activity
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
@@ -14,7 +15,6 @@ import java.util.Locale
 object LocaleHelper {
     const val PREFS = "slaytube_settings"
     const val KEY = "language"
-    val supported = listOf("pl", "en", "es")
 
     fun saved(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "") ?: ""
@@ -36,6 +36,8 @@ object LocaleHelper {
 }
 
 /** Teksty dla kodu spoza UI (serwis, silnik, komunikaty), zawsze w aktualnym języku aplikacji. */
+// Trzyma tylko applicationContext (żyje tyle co aplikacja), więc nie ma wycieku pamięci
+@SuppressLint("StaticFieldLeak")
 object L {
     private lateinit var app: Context
     @Volatile private var ctx: Context? = null

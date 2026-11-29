@@ -3,7 +3,6 @@
     <string name="app_name" translatable="false">SlayTube</string>
     <string name="nav_explore">Explore</string>
     <string name="nav_browser">Browser</string>
-    <string name="nav_downloads">Downloads</string>
     <string name="nav_settings">Settings</string>
     <string name="engine_starting">Starting engine</string>
     <string name="engine_updating_short">Updating engine</string>
@@ -25,7 +24,6 @@
     <string name="action_download">Download</string>
     <string name="cd_hide">Hide</string>
     <string name="results_for">Results: %1$s</string>
-    <string name="action_clear">Clear</string>
     <string name="recent_searches">Recent searches</string>
     <string name="hero_title">Download anything from YouTube</string>
     <string name="hero_text">Search for a video, paste a link, share it from the YouTube app or browse the site in the Browser tab and tap Download.</string>
@@ -50,7 +48,7 @@
     <string name="live">LIVE</string>
     <string name="playlist_count">PLAYLIST • %1$d</string>
     <string name="analyzing_title">SlayTube is analyzing the video</string>
-    <string name="analyzing_sub">Fetching the list of formats from YouTube...</string>
+    <string name="analyzing_sub">Fetching the list of formats from YouTube…</string>
     <string name="tab_video">Video</string>
     <string name="tab_music">Music</string>
     <string name="tab_cover">Cover</string>
@@ -61,7 +59,6 @@
     <string name="mp4_sub">best compatibility</string>
     <string name="mkv_sub">no conversion</string>
     <string name="chip_subtitles">Subtitles</string>
-    <string name="chip_cover">Cover</string>
     <string name="chip_album_cover">Album cover</string>
     <string name="fmt_mp3_sub">universal</string>
     <string name="fmt_m4a_sub">AAC, original</string>
@@ -78,7 +75,6 @@
     <string name="kbps">kbps</string>
     <string name="downloads_title">Downloads</string>
     <string name="cd_clear_list">Clear list</string>
-    <string name="in_progress">In progress (%1$d)</string>
     <string name="failed">Failed</string>
     <string name="filter_all">All</string>
     <string name="filter_video">Video</string>
@@ -86,7 +82,7 @@
     <string name="filter_covers">Covers</string>
     <string name="delete_title">Delete file?</string>
     <string name="delete_text">“%1$s” will be permanently deleted from your phone.</string>
-    <string name="delete_text_multi">“%1$s” will be permanently deleted from your phone (%2$d files).</string>
+    <string name="delete_text_multi">“%1$s” will be permanently deleted from your phone (files: %2$d).</string>
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
     <string name="deleted">Deleted</string>
@@ -128,7 +124,7 @@
     <string name="post_fix_audio">Repairing audio file</string>
     <string name="post_thumb_dl">Downloading thumbnail</string>
     <string name="post_thumb_write">Saving thumbnail</string>
-    <string name="notif_tasks">Downloading %1$d items</string>
+    <string name="notif_tasks">Active downloads: %1$d</string>
     <string name="notif_done">Downloaded • %1$s</string>
     <string name="notif_failed">Download failed</string>
     <string name="system_timeout">The system stopped a long download</string>
@@ -153,8 +149,8 @@
     <string name="views_fmt">%1$s views</string>
     <string name="settings_title">Settings</string>
     <string name="engine_card_title">SlayTube engine</string>
-    <string name="engine_status_starting">Starting...</string>
-    <string name="engine_status_updating">Downloading a new version...</string>
+    <string name="engine_status_starting">Starting…</string>
+    <string name="engine_status_updating">Downloading a new version…</string>
     <string name="engine_status_version">Version %1$s</string>
     <string name="engine_status_unknown">unknown</string>
     <string name="engine_status_error">Error: %1$s</string>
@@ -171,7 +167,6 @@
     <string name="client_auto">Automatic (recommended)</string>
     <string name="client_default_plus">Default + fallbacks</string>
     <string name="client_mweb">Mobile site</string>
-    <string name="group_language">Language</string>
     <string name="language">App language</string>
     <string name="lang_system">System</string>
     <string name="group_defaults">Default download</string>
@@ -235,7 +230,7 @@
     <string name="about_app_version">App version</string>
     <string name="about_engine_version">Engine</string>
     <string name="about_media_version">Media module</string>
-    <string name="about_checking">checking...</string>
+    <string name="about_checking">checking…</string>
     <string name="about_unknown">unknown</string>
     <string name="about_why_title">Why it was created</string>
     <string name="about_why">SlayTube started as my own tool for conveniently saving videos and music from YouTube to the phone: no ads, no shady websites and no copying links between apps. Now I share it with my community for free.</string>
@@ -377,7 +372,7 @@
     <string name="widget_stats_week">This week: %1$s, %2$s</string>
     <string name="widget_stats_all">In total: %1$s, %2$s</string>
     <string name="widget_stats_free">Free: %1$s of %2$s</string>
-    <string name="clip_loading">Loading preview...</string>
+    <string name="clip_loading">Loading preview…</string>
     <string name="clip_preview_error">Preview unavailable: %1$s. You can still set the range.</string>
     <string name="clip_start">Start</string>
     <string name="clip_end">End</string>
@@ -406,7 +401,7 @@
     <string name="report_settings_sub">Something does not work? Send a report by email</string>
     <string name="report_this">Report this error</string>
     <string name="report_what">What happened? (optional)</string>
-    <string name="report_what_hint">E.g. the download stops at 50% for every music video</string>
+    <string name="report_what_hint">E.g. the download stops halfway for every music video</string>
     <string name="report_include_tech">Attach technical information</string>
     <string name="report_include_url">Attach the video link</string>
     <string name="report_preview">Show what will be sent</string>
@@ -451,6 +446,7 @@
     <string name="about_legal">SlayTube is not affiliated with YouTube or Google. Download only content you have the right to, for example your own videos or materials allowed by their authors. You are responsible for respecting copyright.</string>
     <string name="about_f8">Music library, playlists, channel subscriptions and widgets</string>
     <string name="about_source">Source code</string>
+    <string name="section_in_progress">In progress (%1$d)</string>
     <plurals name="files">
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>
@@ -458,10 +454,6 @@
     <plurals name="support_title_count">
         <item quantity="one">You already have %d download!</item>
         <item quantity="other">You already have %d downloads!</item>
-    </plurals>
-    <plurals name="support_stats">
-        <item quantity="one">%d download with SlayTube</item>
-        <item quantity="other">%d downloads with SlayTube</item>
     </plurals>
     <plurals name="tracks">
         <item quantity="one">%d track</item>

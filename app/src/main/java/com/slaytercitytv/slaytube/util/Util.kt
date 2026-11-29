@@ -1,8 +1,8 @@
 package com.slaytercitytv.slaytube.util
 
-import com.slaytercitytv.slaytube.util.L
-import com.slaytercitytv.slaytube.R
 import android.net.Uri
+import androidx.core.net.toUri
+import com.slaytercitytv.slaytube.R
 import java.util.Locale
 
 object Fmt {
@@ -79,7 +79,7 @@ object Links {
         return if (bareDomain.containsMatchIn(t)) "https://$t" else t
     }
 
-    private fun uri(url: String): Uri? = runCatching { Uri.parse(url) }.getOrNull()
+    private fun uri(url: String): Uri? = runCatching { url.toUri() }.getOrNull()
 
     /** Strona filmu, którą da się pobrać (do pokazania przycisku w przeglądarce). */
     fun isDownloadable(url: String?): Boolean {

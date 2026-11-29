@@ -1,9 +1,9 @@
 package com.slaytercitytv.slaytube.widget
 
 import android.content.Context
+import androidx.core.net.toUri
 import android.content.Intent
 import android.graphics.Bitmap
-import android.net.Uri
 import android.os.Environment
 import android.os.StatFs
 import androidx.compose.runtime.Composable
@@ -64,13 +64,16 @@ import java.util.Calendar
 
 // ------------------------------------------------------------------ wspólne
 
-private val BG = ColorProvider(Color(0xFF14141C))
-private val CARD = ColorProvider(Color(0xFF1F1F2B))
-private val WHITE = ColorProvider(Color.White)
-private val MUTED = ColorProvider(Color(0xFFA3A3B5))
-private val PINK = ColorProvider(Color(0xFFFF2E63))
-private val VIOLET = ColorProvider(Color(0xFF7C4DFF))
-private val TRACK = ColorProvider(Color(0xFF2E2E3C))
+/** Stały kolor (widżety mają własny, ciemny wygląd niezależny od motywu). */
+private fun fixedColor(c: Color): ColorProvider = androidx.glance.color.ColorProvider(day = c, night = c)
+
+private val BG = fixedColor(Color(0xFF14141C))
+private val CARD = fixedColor(Color(0xFF1F1F2B))
+private val WHITE = fixedColor(Color.White)
+private val MUTED = fixedColor(Color(0xFFA3A3B5))
+private val PINK = fixedColor(Color(0xFFFF2E63))
+private val VIOLET = fixedColor(Color(0xFF7C4DFF))
+private val TRACK = fixedColor(Color(0xFF2E2E3C))
 
 private fun title(size: Int = 14) = TextStyle(color = WHITE, fontSize = size.sp, fontWeight = FontWeight.Bold)
 private fun body(size: Int = 12) = TextStyle(color = MUTED, fontSize = size.sp)
@@ -84,7 +87,7 @@ private fun appIntent(context: Context, tab: Int, downloads: Boolean = false) =
 private fun urlIntent(context: Context, url: String) =
     Intent(context, MainActivity::class.java)
         .setAction(Intent.ACTION_VIEW)
-        .setData(Uri.parse(url))
+        .setData(url.toUri())
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
 @Composable
@@ -371,7 +374,7 @@ class RecentWidget : GlanceAppWidget() {
     @Composable
     private fun Tile(context: Context, t: DownloadTask, thumb: Bitmap?) {
         val intent = if (t.spec.kind == DownloadKind.THUMBNAIL) {
-            Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(t.outputs.first().uri), t.outputs.first().mime)
+            Intent(Intent.ACTION_VIEW).setDataAndType(t.outputs.first().uri.toUri(), t.outputs.first().mime)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         } else PlayerActivity.filesIntent(
             context,

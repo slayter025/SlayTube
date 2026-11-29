@@ -1,15 +1,16 @@
 package com.slaytercitytv.slaytube.download
 
-import com.slaytercitytv.slaytube.util.L
-import com.slaytercitytv.slaytube.R
 import android.content.ContentValues
+import androidx.core.net.toUri
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
+import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.data.DownloadKind
 import com.slaytercitytv.slaytube.data.SavedFile
+import com.slaytercitytv.slaytube.util.L
 import java.io.File
 import java.io.IOException
 
@@ -84,7 +85,7 @@ object MediaSaver {
     fun delete(context: Context, files: List<SavedFile>): Boolean {
         var ok = true
         files.forEach { f ->
-            val res = runCatching { context.contentResolver.delete(Uri.parse(f.uri), null, null) }.getOrDefault(0)
+            val res = runCatching { context.contentResolver.delete(f.uri.toUri(), null, null) }.getOrDefault(0)
             if (res <= 0) ok = false
         }
         return ok

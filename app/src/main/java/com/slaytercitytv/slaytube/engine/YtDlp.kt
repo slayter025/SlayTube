@@ -1,14 +1,14 @@
 package com.slaytercitytv.slaytube.engine
 
-import com.slaytercitytv.slaytube.util.L
-import com.slaytercitytv.slaytube.R
 import android.content.Context
+import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.data.AppSettings
 import com.slaytercitytv.slaytube.data.DownloadKind
 import com.slaytercitytv.slaytube.data.DownloadTask
 import com.slaytercitytv.slaytube.data.MediaInfo
 import com.slaytercitytv.slaytube.data.SearchItem
 import com.slaytercitytv.slaytube.data.Settings
+import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.Links
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -56,7 +56,7 @@ object YtDlp {
     private fun jsonOut(out: String): JSONObject {
         val start = out.indexOf('{')
         val end = out.lastIndexOf('}')
-        require(start >= 0 && end > start) { L.s(R.string.err_no_data) }
+        require(start in 0..<end) { L.s(R.string.err_no_data) }
         return JSONObject(out.substring(start, end + 1))
     }
 

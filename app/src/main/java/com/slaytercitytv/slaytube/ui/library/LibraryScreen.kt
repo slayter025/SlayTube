@@ -1,8 +1,8 @@
 package com.slaytercitytv.slaytube.ui.library
 
 import android.content.Context
+import androidx.core.net.toUri
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,7 +42,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.RingVolume
 import androidx.compose.material.icons.rounded.Share
@@ -202,7 +202,7 @@ fun LibraryScreen(vm: MainViewModel) {
                                 .padding(vertical = 12.dp, horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Rounded.QueueMusic, null, tint = Brand.Violet)
+                            Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, tint = Brand.Violet)
                             Spacer(Modifier.width(12.dp))
                             Text(p.name, Modifier.weight(1f))
                             Text("${p.trackIds.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -520,7 +520,7 @@ private fun PlaylistList(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (thumb != null) Thumbnail(thumb, Modifier.size(52.dp), corner = 12.dp)
-                else GradientIcon(Icons.Rounded.QueueMusic, size = 52.dp)
+                else GradientIcon(Icons.AutoMirrored.Rounded.QueueMusic, size = 52.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -603,7 +603,7 @@ private fun setTone(context: Context, vm: MainViewModel, t: Track, type: Int) {
 private fun share(context: Context, t: Track) {
     val i = Intent(Intent.ACTION_SEND)
         .setType(t.mime)
-        .putExtra(Intent.EXTRA_STREAM, Uri.parse(t.uri))
+        .putExtra(Intent.EXTRA_STREAM, t.uri.toUri())
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(i, L.s(R.string.share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

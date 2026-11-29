@@ -1,31 +1,10 @@
 package com.slaytercitytv.slaytube.ui.settings
 
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Gavel
-import com.slaytercitytv.slaytube.update.AppUpdater
-import com.slaytercitytv.slaytube.update.UpdateState
-import com.slaytercitytv.slaytube.util.AppConfig
-import com.slaytercitytv.slaytube.util.ReportRequest
-import kotlinx.coroutines.launch
 import android.content.Context
+import androidx.core.net.toUri
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.net.Uri
 import android.os.PowerManager
-import android.provider.Settings as AndroidSettings
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.BatterySaver
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Coffee
-import com.slaytercitytv.slaytube.download.DownloadScheduler
-import com.slaytercitytv.slaytube.data.SubscriptionStore
-import com.slaytercitytv.slaytube.data.SupportPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,8 +21,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.HighQuality
@@ -52,9 +37,13 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Photo
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Subtitles
@@ -63,6 +52,7 @@ import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.VideoSettings
 import androidx.compose.material.icons.rounded.ViewTimeline
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -90,14 +80,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.data.DownloadKind
 import com.slaytercitytv.slaytube.data.Settings
+import com.slaytercitytv.slaytube.data.SubscriptionStore
+import com.slaytercitytv.slaytube.data.SupportPrompt
+import com.slaytercitytv.slaytube.download.DownloadScheduler
 import com.slaytercitytv.slaytube.engine.Engine
 import com.slaytercitytv.slaytube.ui.MainViewModel
 import com.slaytercitytv.slaytube.ui.components.GradientButton
 import com.slaytercitytv.slaytube.ui.components.GradientIcon
 import com.slaytercitytv.slaytube.ui.theme.Brand
+import com.slaytercitytv.slaytube.update.AppUpdater
+import com.slaytercitytv.slaytube.update.UpdateState
+import com.slaytercitytv.slaytube.util.AppConfig
 import com.slaytercitytv.slaytube.util.Fmt
 import com.slaytercitytv.slaytube.util.L
+import com.slaytercitytv.slaytube.util.ReportRequest
 import com.slaytercitytv.slaytube.util.findActivity
+import kotlinx.coroutines.launch
+import android.provider.Settings as AndroidSettings
 
 private class Choice(val title: String, val options: List<Pair<String, String>>, val selected: String, val onPick: (String) -> Unit)
 
@@ -585,7 +584,7 @@ private fun openBatterySettings(context: Context) {
     val intent = if (pm?.isIgnoringBatteryOptimizations(context.packageName) == true) {
         Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
     } else {
-        Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))
+        Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, ("package:" + context.packageName).toUri())
     }
     runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

@@ -34,3 +34,6 @@ build_log.txt
 # Moje skrypty pomocnicze (tylko lokalnie)
 build_slaytube.bat
 check16k.py
+
+# Eksport wyników inspekcji Android Studio
+.inspections/

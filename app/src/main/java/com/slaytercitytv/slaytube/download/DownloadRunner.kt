@@ -9,15 +9,14 @@ import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.SlayTubeApp
 import com.slaytercitytv.slaytube.data.DownloadStore
 import com.slaytercitytv.slaytube.data.DownloadTask
-import com.slaytercitytv.slaytube.data.SavedFile
 import com.slaytercitytv.slaytube.data.Settings
 import com.slaytercitytv.slaytube.data.SupportPrompt
 import com.slaytercitytv.slaytube.data.TaskStatus
 import com.slaytercitytv.slaytube.engine.Engine
 import com.slaytercitytv.slaytube.engine.YtDlp
 import com.slaytercitytv.slaytube.ui.MainActivity
-import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.ErrorLogs
+import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.cleanError
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CancellationException
@@ -101,7 +100,7 @@ object DownloadRunner {
                     eta = -1, finishedAt = System.currentTimeMillis()
                 )
             }
-            notifyFinished(context, task, saved, null)
+            notifyFinished(context, task, null)
             SupportPrompt.onDownloadCompleted()
         } catch (e: YoutubeDL.CanceledException) {
             markCanceled(id)
@@ -121,7 +120,7 @@ object DownloadRunner {
             DownloadStore.update(id, persist = true) {
                 it.copy(status = TaskStatus.FAILED, message = msg, speed = null, eta = -1)
             }
-            notifyFinished(context, task, emptyList(), msg)
+            notifyFinished(context, task, msg)
         } finally {
             dir.deleteRecursively()
         }
@@ -189,7 +188,7 @@ object DownloadRunner {
         )
     }
 
-    private fun notifyFinished(context: Context, task: DownloadTask, saved: List<SavedFile>, error: String?) {
+    private fun notifyFinished(context: Context, task: DownloadTask, error: String?) {
         val nm = context.getSystemService(NotificationManager::class.java)
         val n = NotificationCompat.Builder(context, SlayTubeApp.CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_stat_download)

@@ -1,6 +1,7 @@
 package com.slaytercitytv.slaytube.data
 
 import android.content.Context
+import androidx.core.content.edit
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -87,53 +88,54 @@ object Settings {
         )
     }
 
+    // commit(): zapis musi być gotowy przed ewentualnym recreate() po zmianie języka
     fun update(block: (AppSettings) -> AppSettings) {
         val s = block(_state.value)
         _state.value = s
-        prefs.edit()
-            .putString("kind", s.defaultKind.name)
-            .putInt("height", s.defaultHeight)
-            .putString("container", s.container)
-            .putString("audioFormat", s.audioFormat)
-            .putString("audioQuality", s.audioQuality)
-            .putBoolean("h264", s.preferH264)
-            .putBoolean("embedThumb", s.embedThumbnail)
-            .putBoolean("embedMeta", s.embedMetadata)
-            .putBoolean("embedChapters", s.embedChapters)
-            .putBoolean("subs", s.subtitles)
-            .putString("subLangs", s.subLangs)
-            .putInt("fragments", s.fragments)
-            .putInt("concurrent", s.concurrent)
-            .putBoolean("autoUpdate", s.autoUpdate)
-            .putBoolean("nightly", s.nightly)
-            .putString("playerClient", s.playerClient)
-            .putString("language", s.language)
-            .putBoolean("pip", s.pip)
-            .putBoolean("backgroundPlay", s.backgroundPlay)
-            .putBoolean("wifiOnly", s.wifiOnly)
-            .putBoolean("scheduleCharging", s.scheduleCharging)
-            .putBoolean("scheduleNight", s.scheduleNight)
-            .putInt("subsInterval", s.subsIntervalHours)
-            .putBoolean("subsNotify", s.subsNotify)
-            .putString("navStyle", s.navStyle)
-            .putString("theme", s.theme)
-            .commit()
+        prefs.edit(commit = true) {
+            putString("kind", s.defaultKind.name)
+            putInt("height", s.defaultHeight)
+            putString("container", s.container)
+            putString("audioFormat", s.audioFormat)
+            putString("audioQuality", s.audioQuality)
+            putBoolean("h264", s.preferH264)
+            putBoolean("embedThumb", s.embedThumbnail)
+            putBoolean("embedMeta", s.embedMetadata)
+            putBoolean("embedChapters", s.embedChapters)
+            putBoolean("subs", s.subtitles)
+            putString("subLangs", s.subLangs)
+            putInt("fragments", s.fragments)
+            putInt("concurrent", s.concurrent)
+            putBoolean("autoUpdate", s.autoUpdate)
+            putBoolean("nightly", s.nightly)
+            putString("playerClient", s.playerClient)
+            putString("language", s.language)
+            putBoolean("pip", s.pip)
+            putBoolean("backgroundPlay", s.backgroundPlay)
+            putBoolean("wifiOnly", s.wifiOnly)
+            putBoolean("scheduleCharging", s.scheduleCharging)
+            putBoolean("scheduleNight", s.scheduleNight)
+            putInt("subsInterval", s.subsIntervalHours)
+            putBoolean("subsNotify", s.subsNotify)
+            putString("navStyle", s.navStyle)
+            putString("theme", s.theme)
+        }
     }
 
     var lastUpdateCheck: Long
         get() = prefs.getLong("lastUpdate", 0)
-        set(value) = prefs.edit().putLong("lastUpdate", value).apply()
+        set(value) = prefs.edit { putLong("lastUpdate", value) }
 
     fun addHistory(query: String) {
         val q = query.trim()
         if (q.isEmpty()) return
         val list = (listOf(q) + _history.value.filterNot { it.equals(q, ignoreCase = true) }).take(12)
         _history.value = list
-        prefs.edit().putString("history", JSONArray(list).toString()).apply()
+        prefs.edit { putString("history", JSONArray(list).toString()) }
     }
 
     fun clearHistory() {
         _history.value = emptyList()
-        prefs.edit().putString("history", "[]").apply()
+        prefs.edit { putString("history", "[]") }
     }
 }

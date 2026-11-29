@@ -1,6 +1,7 @@
 package com.slaytercitytv.slaytube.ui.sheet
 
 import android.view.ViewGroup
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,12 +28,11 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.FirstPage
-import androidx.compose.material.icons.rounded.LastPage
+import androidx.compose.material.icons.automirrored.rounded.LastPage
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,14 +67,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.common.PlaybackException
+import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
@@ -95,7 +95,6 @@ import kotlin.math.roundToLong
  * więc przesuwanie uchwytów nigdy nie rusza strony.
  */
 @OptIn(UnstableApi::class)
-@kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClipEditorDialog(
     url: String,
@@ -178,7 +177,7 @@ fun ClipEditorDialog(
                 position = start
                 if (p >= end) previewing = false
             }
-            delay(80)
+            delay(80.milliseconds)
         }
     }
 
@@ -377,7 +376,7 @@ fun ClipEditorDialog(
                         onMinus = { setEnd(end - 1f) },
                         onPlus = { setEnd(end + 1f) },
                         onHere = { setEnd(position) },
-                        hereIcon = Icons.Rounded.LastPage,
+                        hereIcon = Icons.AutoMirrored.Rounded.LastPage,
                     )
                 }
 
