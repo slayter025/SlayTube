@@ -1,5 +1,9 @@
 package com.slaytercitytv.slaytube.ui.settings
 
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material3.OutlinedButton
+import com.slaytercitytv.slaytube.util.AppConfig
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -86,6 +90,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
     val engine by Engine.state.collectAsStateWithLifecycle()
     var media by remember { mutableStateOf<String?>(null) }
     var mediaChecked by remember { mutableStateOf(false) }
+    var showLicenses by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         media = runCatching { Engine.mediaModuleVersion() }.getOrNull()
@@ -156,11 +161,13 @@ fun AboutDialog(onDismiss: () -> Unit) {
                     Section(L.s(R.string.about_why_title), L.s(R.string.about_why))
                     Section(L.s(R.string.about_store_title), L.s(R.string.about_store))
                     Section(L.s(R.string.about_size_title), L.s(R.string.about_size))
+                    Section(L.s(R.string.about_privacy_title), L.s(R.string.about_privacy))
+                    Section(L.s(R.string.about_legal_title), L.s(R.string.about_legal))
 
                     SectionTitle(L.s(R.string.about_features_title))
                     listOf(
                         R.string.about_f1, R.string.about_f2, R.string.about_f3, R.string.about_f4,
-                        R.string.about_f5, R.string.about_f6, R.string.about_f7,
+                        R.string.about_f5, R.string.about_f6, R.string.about_f7, R.string.about_f8,
                     ).forEach { Feature(L.s(it)) }
 
                     // Autor
@@ -253,11 +260,34 @@ fun AboutDialog(onDismiss: () -> Unit) {
                         }
                         Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
+                    // Kod źródłowy i licencje
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = { openUrl(context, AppConfig.GITHUB_URL) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(18.dp),
+                        ) {
+                            Icon(Icons.Rounded.Code, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(L.s(R.string.about_source), maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { showLicenses = true },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(18.dp),
+                        ) {
+                            Icon(Icons.Rounded.Gavel, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(L.s(R.string.licenses_short), maxLines = 1)
+                        }
+                    }
                     Spacer(Modifier.height(20.dp))
                 }
             }
         }
     }
+    if (showLicenses) LicensesDialog(onDismiss = { showLicenses = false })
 }
 
 @Composable

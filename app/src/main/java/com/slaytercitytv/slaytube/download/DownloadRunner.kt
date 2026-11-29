@@ -17,6 +17,7 @@ import com.slaytercitytv.slaytube.engine.Engine
 import com.slaytercitytv.slaytube.engine.YtDlp
 import com.slaytercitytv.slaytube.ui.MainActivity
 import com.slaytercitytv.slaytube.util.L
+import com.slaytercitytv.slaytube.util.ErrorLogs
 import com.slaytercitytv.slaytube.util.cleanError
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CancellationException
@@ -33,6 +34,7 @@ object DownloadRunner {
         var count = 1
         var lastUpdate = 0L
         var lastStatus: TaskStatus? = null
+        val log = ArrayDeque<String>()
     }
 
     private val itemRegex = Regex("""Downloading (?:item|video) (\d+) of (\d+)""")
@@ -59,6 +61,7 @@ object DownloadRunner {
         val task = DownloadStore.get(id) ?: return
         if (task.status == TaskStatus.CANCELED) return
         val dir = File(context.cacheDir, "dl/$id")
+        val tracker = Tracker()
         try {
             DownloadStore.update(id) {
                 it.copy(status = TaskStatus.PREPARING, message = L.s(R.string.msg_starting_download))
@@ -67,7 +70,6 @@ object DownloadRunner {
             Engine.awaitReady()
             dir.deleteRecursively()
             dir.mkdirs()
-            val tracker = Tracker()
             try {
                 val request = YtDlp.buildDownload(task, dir, Settings.current)
                 YoutubeDL.getInstance().execute(request, id) { progress, eta, line ->
@@ -109,6 +111,13 @@ object DownloadRunner {
         } catch (e: Throwable) {
             if (DownloadStore.get(id)?.status == TaskStatus.CANCELED) return
             val msg = cleanError(e)
+            // Pełny log błędu do zgłoszenia (ostatnie linie silnika + surowy komunikat)
+            ErrorLogs.save(context, id, buildString {
+                tracker.log.forEach { appendLine(it) }
+                appendLine("----")
+                appendLine(e.toString())
+                (e.message ?: "").lineSequence().take(40).forEach { appendLine(it) }
+            })
             DownloadStore.update(id, persist = true) {
                 it.copy(status = TaskStatus.FAILED, message = msg, speed = null, eta = -1)
             }
@@ -125,6 +134,10 @@ object DownloadRunner {
     private fun onProgress(
         id: String, progress: Float, eta: Long, line: String, t: Tracker, onChange: () -> Unit,
     ) {
+        if (line.isNotBlank()) {
+            t.log.addLast(line.take(400))
+            while (t.log.size > 60) t.log.removeFirst()
+        }
         itemRegex.find(line)?.let {
             t.index = it.groupValues[1].toIntOrNull() ?: 1
             t.count = it.groupValues[2].toIntOrNull() ?: 1

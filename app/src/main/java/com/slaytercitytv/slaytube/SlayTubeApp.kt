@@ -17,6 +17,7 @@ import com.slaytercitytv.slaytube.widget.WidgetUpdater
 class SlayTubeApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        com.slaytercitytv.slaytube.util.CrashReporter.install(this)
         Settings.init(this)
         L.init(this)
         SupportPrompt.init(this)

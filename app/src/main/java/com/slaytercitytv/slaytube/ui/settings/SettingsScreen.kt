@@ -1,5 +1,13 @@
 package com.slaytercitytv.slaytube.ui.settings
 
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Gavel
+import com.slaytercitytv.slaytube.update.AppUpdater
+import com.slaytercitytv.slaytube.update.UpdateState
+import com.slaytercitytv.slaytube.util.AppConfig
+import com.slaytercitytv.slaytube.util.ReportRequest
+import kotlinx.coroutines.launch
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -121,6 +129,9 @@ fun SettingsScreen(vm: MainViewModel) {
     val engine by Engine.state.collectAsStateWithLifecycle()
     var choice by remember { mutableStateOf<Choice?>(null) }
     var showAbout by remember { mutableStateOf(false) }
+    var showLicenses by remember { mutableStateOf(false) }
+    val updateState by AppUpdater.state.collectAsStateWithLifecycle()
+    val updScope = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
 
     LazyColumn(
@@ -389,6 +400,29 @@ fun SettingsScreen(vm: MainViewModel) {
         item {
             Group(L.s(R.string.about)) {
                 ChoiceRow(Icons.Rounded.Info, L.s(R.string.about), "", L.s(R.string.about_sub)) { showAbout = true }
+                ChoiceRow(
+                    Icons.Rounded.SystemUpdate,
+                    L.s(R.string.app_update_check),
+                    when (val u = updateState) {
+                        UpdateState.Checking -> L.s(R.string.about_checking)
+                        UpdateState.UpToDate -> L.s(R.string.app_up_to_date)
+                        is UpdateState.Available -> "v" + u.release.version
+                        is UpdateState.Downloading -> "${(u.progress * 100).toInt()}%"
+                        is UpdateState.Failed -> L.s(R.string.app_update_error)
+                        else -> ""
+                    },
+                    L.s(R.string.app_update_sub, AppConfig.versionName(context)),
+                ) {
+                    updScope.launch {
+                        val r = AppUpdater.check(context)
+                        if (r is UpdateState.UpToDate) vm.toast(L.s(R.string.app_up_to_date_toast))
+                        if (r is UpdateState.Failed) vm.toast(L.s(R.string.update_failed, r.message))
+                    }
+                }
+                ChoiceRow(Icons.Rounded.BugReport, L.s(R.string.report_title), "", L.s(R.string.report_settings_sub)) {
+                    vm.report = ReportRequest(ReportRequest.Kind.GENERAL)
+                }
+                ChoiceRow(Icons.Rounded.Gavel, L.s(R.string.licenses_title), "", L.s(R.string.licenses_settings_sub)) { showLicenses = true }
                 if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
                     ActionRow(Icons.Rounded.Coffee, L.s(R.string.test_support_prompt)) { SupportPrompt.forceShow() }
                 }
@@ -408,6 +442,7 @@ fun SettingsScreen(vm: MainViewModel) {
     }
 
     if (showAbout) AboutDialog(onDismiss = { showAbout = false })
+    if (showLicenses) LicensesDialog(onDismiss = { showLicenses = false })
 
     choice?.let { c ->
         AlertDialog(

@@ -41,6 +41,9 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.BugReport
+import com.slaytercitytv.slaytube.util.ErrorLogs
+import com.slaytercitytv.slaytube.util.ReportRequest
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -156,7 +159,20 @@ fun DownloadsScreen(vm: MainViewModel) {
                 }
             }
             items(failed, key = { it.id }) { t ->
-                FailedCard(t, onRetry = { vm.retry(t) }, onRemove = { DownloadStore.remove(t.id) })
+                FailedCard(
+                    t,
+                    onRetry = { vm.retry(t) },
+                    onRemove = { DownloadStore.remove(t.id) },
+                    onReport = {
+                        vm.report = ReportRequest(
+                            ReportRequest.Kind.DOWNLOAD,
+                            error = t.message,
+                            url = t.url,
+                            format = t.spec.label(),
+                            log = ErrorLogs.read(context, t.id),
+                        )
+                    },
+                )
             }
         }
 
@@ -287,7 +303,7 @@ private fun ActiveCard(t: DownloadTask, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun FailedCard(t: DownloadTask, onRetry: () -> Unit, onRemove: () -> Unit) {
+private fun FailedCard(t: DownloadTask, onRetry: () -> Unit, onRemove: () -> Unit, onReport: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -305,6 +321,9 @@ private fun FailedCard(t: DownloadTask, onRetry: () -> Unit, onRemove: () -> Uni
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 3, overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (t.status == TaskStatus.FAILED) {
+                IconButton(onClick = onReport) { Icon(Icons.Rounded.BugReport, L.s(R.string.report_this), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             IconButton(onClick = onRetry) { Icon(Icons.Rounded.Refresh, L.s(R.string.cd_retry), tint = MaterialTheme.colorScheme.primary) }
             IconButton(onClick = onRemove) { Icon(Icons.Rounded.RemoveCircleOutline, L.s(R.string.remove_from_list)) }

@@ -45,6 +45,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // Nawigacja
     var tab by mutableIntStateOf(0)
     var libraryTab by mutableIntStateOf(0)
+    /** Otwarte okno zgłoszenia problemu. */
+    var report by mutableStateOf<com.slaytercitytv.slaytube.util.ReportRequest?>(null)
     /** Otwiera menu boczne (ustawiane przez AppRoot, gdy wybrano menu boczne). */
     var openDrawer by mutableStateOf<(() -> Unit)?>(null)
     var feedRefreshing by mutableStateOf(false)

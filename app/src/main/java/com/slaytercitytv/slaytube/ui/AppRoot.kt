@@ -34,6 +34,9 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.pointerInput
 import com.slaytercitytv.slaytube.data.Settings
+import com.slaytercitytv.slaytube.update.AppUpdater
+import com.slaytercitytv.slaytube.util.CrashReporter
+import com.slaytercitytv.slaytube.util.ReportRequest
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import android.content.Intent
@@ -272,7 +275,34 @@ fun AppRoot(vm: MainViewModel) {
         )
     }
 
-    if (supportPending) {
+    // Aktualizacje aplikacji (raz na dobę) i zgłoszenie po ostatniej awarii
+    val updatePrompt by AppUpdater.prompt.collectAsStateWithLifecycle()
+    var crashLog by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        crashLog = CrashReporter.pending(context)
+        AppUpdater.autoCheck(context)
+    }
+    crashLog?.let { log ->
+        CrashPromptDialog(
+            onReport = {
+                CrashReporter.clear(context)
+                crashLog = null
+                vm.report = ReportRequest(ReportRequest.Kind.CRASH, error = log.lineSequence().drop(1).firstOrNull(), log = log)
+            },
+            onDismiss = {
+                CrashReporter.clear(context)
+                crashLog = null
+            },
+        )
+    }
+    vm.report?.let { r ->
+        ReportDialog(r, onDismiss = { vm.report = null }, onToast = { vm.toast(it) })
+    }
+    updatePrompt?.let { rel ->
+        UpdateDialog(rel) { AppUpdater.dismissPrompt() }
+    }
+
+    if (supportPending && updatePrompt == null && crashLog == null && vm.report == null) {
         SupportDialog(
             onSupport = {
                 SupportPrompt.dismiss()
