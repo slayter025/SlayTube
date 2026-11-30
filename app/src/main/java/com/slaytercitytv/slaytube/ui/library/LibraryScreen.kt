@@ -1,6 +1,7 @@
 package com.slaytercitytv.slaytube.ui.library
 
 import android.content.Context
+import com.slaytercitytv.slaytube.ui.downloads.ClipBadge
 import androidx.core.net.toUri
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -353,10 +354,13 @@ private fun TrackRow(t: Track, actions: TrackActions, onRemoveFromPlaylist: ((Tr
             .padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (t.thumbnail != null) {
-            Thumbnail(t.thumbnail, Modifier.size(52.dp), corner = 12.dp)
-        } else {
-            GradientIcon(Icons.Rounded.MusicNote, size = 52.dp)
+        Box {
+            if (t.thumbnail != null) {
+                Thumbnail(t.thumbnail, Modifier.size(52.dp), corner = 12.dp)
+            } else {
+                GradientIcon(Icons.Rounded.MusicNote, size = 52.dp)
+            }
+            if (t.clipped) ClipBadge(Modifier.align(Alignment.BottomEnd).padding(2.dp), size = 18.dp)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

@@ -161,7 +161,7 @@
     <string name="auto_update">Automatyczna aktualizacja</string>
     <string name="auto_update_sub">Sprawdzaj nową wersję przy starcie</string>
     <string name="nightly">Kanał nightly</string>
-    <string name="nightly_sub">Najnowsze poprawki ekstraktora, codziennie</string>
+    <string name="nightly_sub">Wczesny dostęp do najnowszych poprawek ekstraktora, zanim trafią do kanału stabilnego. Przydaje się zaraz po zmianach w YouTube, ale te wersje są słabiej przetestowane.</string>
     <string name="player_client">Klient odtwarzacza YouTube</string>
     <string name="client_auto">Automatyczny (zalecany)</string>
     <string name="client_default_plus">Domyślny + zapasowi</string>
@@ -424,7 +424,7 @@
     <string name="update_now">Aktualizuj teraz</string>
     <string name="update_later">Później</string>
     <string name="app_update_check">Sprawdź aktualizacje aplikacji</string>
-    <string name="app_update_sub">Zainstalowana wersja %1$s, nowe wersje z GitHuba</string>
+    <string name="app_update_sub">Zainstalowana wersja: %1$s</string>
     <string name="app_up_to_date">Aktualna</string>
     <string name="app_up_to_date_toast">Masz najnowszą wersję SlayTube</string>
     <string name="app_update_error">Błąd</string>
@@ -445,6 +445,9 @@
     <string name="about_legal">SlayTube nie jest powiązany z YouTube ani Google. Pobieraj tylko treści, do których masz prawo, np. własne filmy lub materiały udostępnione przez autorów. Za przestrzeganie praw autorskich odpowiadasz Ty.</string>
     <string name="about_f8">Biblioteka muzyczna, playlisty, subskrypcje kanałów i widżety</string>
     <string name="about_source">Kod źródłowy</string>
+    <string name="clip_badge">Wycięty fragment</string>
+    <string name="report_captured">Błąd zarejestrowany: %1$s</string>
+    <string name="report_settings_last">Ostatni zarejestrowany błąd: %1$s. Dotknij, aby wysłać raport</string>
     <string name="section_in_progress">W toku (%1$d)</string>
     <plurals name="files">
         <item quantity="one">%d plik</item>

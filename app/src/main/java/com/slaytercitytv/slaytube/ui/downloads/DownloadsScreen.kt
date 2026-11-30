@@ -1,6 +1,8 @@
 package com.slaytercitytv.slaytube.ui.downloads
 
 import android.content.ActivityNotFoundException
+import com.slaytercitytv.slaytube.data.effectiveDuration
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.core.net.toUri
 import android.content.Context
 import android.content.Intent
@@ -170,6 +172,7 @@ fun DownloadsScreen(vm: MainViewModel) {
                             url = t.url,
                             format = t.spec.label(),
                             log = ErrorLogs.read(context, t.id),
+                            time = t.finishedAt.takeIf { it > 0 } ?: t.createdAt,
                         )
                     },
                 )
@@ -352,7 +355,8 @@ private fun DoneCard(
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box {
-                Thumbnail(t.thumbnail, Modifier.width(120.dp), duration = Fmt.duration(t.duration), corner = 14.dp)
+                Thumbnail(t.thumbnail, Modifier.width(120.dp), duration = Fmt.duration(t.effectiveDuration), corner = 14.dp)
+                if (t.spec.hasClip) ClipBadge(Modifier.align(Alignment.TopEnd).padding(6.dp))
                 Box(
                     Modifier
                         .padding(6.dp)
@@ -476,4 +480,18 @@ private fun share(context: Context, t: DownloadTask) {
             .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(t.outputs.map { it.uri.toUri() }))
     }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(i, L.s(R.string.share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+/** Znaczek nożyczek: plik jest wyciętym fragmentem. */
+@Composable
+fun ClipBadge(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 24.dp) {
+    Box(
+        modifier
+            .size(size)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.Black.copy(alpha = 0.65f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Rounded.ContentCut, L.s(R.string.clip_badge), tint = Color.White, modifier = Modifier.size(size * 0.62f))
+    }
 }

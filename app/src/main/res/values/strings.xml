@@ -162,7 +162,7 @@
     <string name="auto_update">Automatic update</string>
     <string name="auto_update_sub">Check for a new version on start</string>
     <string name="nightly">Nightly channel</string>
-    <string name="nightly_sub">Newest extractor fixes, daily</string>
+    <string name="nightly_sub">Early access to the newest extractor fixes, before they reach the stable channel. Helps right after YouTube changes something, but these builds are less tested.</string>
     <string name="player_client">YouTube player client</string>
     <string name="client_auto">Automatic (recommended)</string>
     <string name="client_default_plus">Default + fallbacks</string>
@@ -425,7 +425,7 @@
     <string name="update_now">Update now</string>
     <string name="update_later">Later</string>
     <string name="app_update_check">Check for app updates</string>
-    <string name="app_update_sub">Installed version %1$s, new versions come from GitHub</string>
+    <string name="app_update_sub">Installed version: %1$s</string>
     <string name="app_up_to_date">Up to date</string>
     <string name="app_up_to_date_toast">You have the latest version of SlayTube</string>
     <string name="app_update_error">Error</string>
@@ -446,6 +446,9 @@
     <string name="about_legal">SlayTube is not affiliated with YouTube or Google. Download only content you have the right to, for example your own videos or materials allowed by their authors. You are responsible for respecting copyright.</string>
     <string name="about_f8">Music library, playlists, channel subscriptions and widgets</string>
     <string name="about_source">Source code</string>
+    <string name="clip_badge">Cut fragment</string>
+    <string name="report_captured">Error captured: %1$s</string>
+    <string name="report_settings_last">Last captured error: %1$s. Tap to send the report</string>
     <string name="section_in_progress">In progress (%1$d)</string>
     <plurals name="files">
         <item quantity="one">%d file</item>

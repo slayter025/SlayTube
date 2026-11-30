@@ -1,6 +1,8 @@
 package com.slaytercitytv.slaytube.download
 
 import android.app.NotificationManager
+import com.slaytercitytv.slaytube.util.ReportRequest
+import com.slaytercitytv.slaytube.util.LastReport
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -111,12 +113,18 @@ object DownloadRunner {
             if (DownloadStore.get(id)?.status == TaskStatus.CANCELED) return
             val msg = cleanError(e)
             // Pełny log błędu do zgłoszenia (ostatnie linie silnika + surowy komunikat)
-            ErrorLogs.save(context, id, buildString {
+            val log = buildString {
                 tracker.log.forEach { appendLine(it) }
                 appendLine("----")
                 appendLine(e.toString())
                 (e.message ?: "").lineSequence().take(40).forEach { appendLine(it) }
-            })
+            }
+            ErrorLogs.save(context, id, log)
+            // Zapisany od razu: ten raport będzie czekał w Ustawieniach → Zgłoś problem
+            LastReport.save(
+                context,
+                ReportRequest(ReportRequest.Kind.DOWNLOAD, error = msg, url = task.url, format = task.spec.label(), log = log),
+            )
             DownloadStore.update(id, persist = true) {
                 it.copy(status = TaskStatus.FAILED, message = msg, speed = null, eta = -1)
             }

@@ -1,6 +1,7 @@
 package com.slaytercitytv.slaytube.ui.settings
 
 import android.content.Context
+import com.slaytercitytv.slaytube.util.LastReport
 import androidx.core.net.toUri
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -418,8 +419,17 @@ fun SettingsScreen(vm: MainViewModel) {
                         if (r is UpdateState.Failed) vm.toast(L.s(R.string.update_failed, r.message))
                     }
                 }
-                ChoiceRow(Icons.Rounded.BugReport, L.s(R.string.report_title), "", L.s(R.string.report_settings_sub)) {
-                    vm.report = ReportRequest(ReportRequest.Kind.GENERAL)
+                val lastReport = remember(vm.report) { LastReport.load(context) }
+                ChoiceRow(
+                    Icons.Rounded.BugReport,
+                    L.s(R.string.report_title),
+                    "",
+                    lastReport?.let {
+                        L.s(R.string.report_settings_last, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(it.time)))
+                    } ?: L.s(R.string.report_settings_sub),
+                ) {
+                    // Zawsze ostatni przechwycony błąd; gdy go nie ma, zwykłe zgłoszenie
+                    vm.report = lastReport ?: ReportRequest(ReportRequest.Kind.GENERAL)
                 }
                 ChoiceRow(Icons.Rounded.Gavel, L.s(R.string.licenses_title), "", L.s(R.string.licenses_settings_sub)) { showLicenses = true }
                 if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {

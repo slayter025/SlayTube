@@ -61,7 +61,9 @@ object CrashReporter {
                 val sw = StringWriter()
                 error.printStackTrace(PrintWriter(sw))
                 val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-                File(app.filesDir, FILE).writeText("[$stamp] thread=${thread.name}\n${sw.toString().take(40_000)}")
+                val text = "[$stamp] thread=${thread.name}\n${sw.toString().take(40_000)}"
+                File(app.filesDir, FILE).writeText(text)
+                LastReport.save(app, ReportRequest(ReportRequest.Kind.CRASH, error = error.toString().take(300), log = text))
             }
             previous?.uncaughtException(thread, error)
         }
@@ -82,8 +84,48 @@ data class ReportRequest(
     val url: String? = null,
     val format: String? = null,
     val log: String? = null,
+    val description: String = "",
+    val time: Long = System.currentTimeMillis(),
 ) {
     enum class Kind { GENERAL, DOWNLOAD, CRASH }
+}
+
+/**
+ * Ostatni przechwycony błąd zapisany na dysku. Każdy nowy błąd go nadpisuje, więc po przypadkowym
+ * zamknięciu okna ten sam raport można wysłać z Ustawień (Zgłoś problem).
+ */
+object LastReport {
+    private const val FILE = "last_report.json"
+
+    fun save(context: Context, r: ReportRequest) {
+        runCatching {
+            val json = org.json.JSONObject()
+                .put("kind", r.kind.name)
+                .put("error", r.error ?: org.json.JSONObject.NULL)
+                .put("url", r.url ?: org.json.JSONObject.NULL)
+                .put("format", r.format ?: org.json.JSONObject.NULL)
+                .put("log", r.log?.takeLast(60_000) ?: org.json.JSONObject.NULL)
+                .put("description", r.description)
+                .put("time", r.time)
+            File(context.filesDir, FILE).writeText(json.toString())
+        }
+    }
+
+    fun load(context: Context): ReportRequest? = runCatching {
+        val f = File(context.filesDir, FILE)
+        if (!f.exists()) return null
+        val j = org.json.JSONObject(f.readText())
+        fun str(k: String) = if (j.isNull(k)) null else j.optString(k)
+        ReportRequest(
+            kind = ReportRequest.Kind.valueOf(j.optString("kind", "GENERAL")),
+            error = str("error"),
+            url = str("url"),
+            format = str("format"),
+            log = str("log"),
+            description = j.optString("description"),
+            time = j.optLong("time"),
+        )
+    }.getOrNull()
 }
 
 object Reports {
@@ -126,29 +168,51 @@ object Reports {
         }
     }
 
-    /** Mail z gotową treścią; długi log idzie jako załącznik. */
+    /**
+     * Mail z gotową treścią; długi log idzie jako załącznik.
+     * Każdą aplikację pocztową adresujemy wprost (setPackage), bo systemowe okno wyboru
+     * z "selektorem" mailto na wielu telefonach pokazywało pustą listę.
+     */
     fun sendEmail(context: Context, subject: String, body: String): Boolean {
-        // Bez aplikacji pocztowej systemowe okno byłoby puste; lepiej od razu podpowiedzieć inne opcje
-        val mailApps = context.packageManager.queryIntentActivities(Intent(Intent.ACTION_SENDTO, "mailto:".toUri()), 0)
-        if (mailApps.isEmpty()) return false
+        val pm = context.packageManager
+        val mailPackages = pm.queryIntentActivities(Intent(Intent.ACTION_SENDTO, "mailto:".toUri()), 0)
+            .map { it.activityInfo.packageName }
+            .distinct()
+        if (mailPackages.isEmpty()) return false
+
         val short = body.length <= 6000
         val text = if (short) body else body.take(5500) + "\n\n" + L.s(R.string.report_log_attached)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_EMAIL, arrayOf(AppConfig.SUPPORT_EMAIL))
-            putExtra(Intent.EXTRA_SUBJECT, subject)
-            putExtra(Intent.EXTRA_TEXT, text)
-            if (!short) {
-                attachment(context, body)?.let {
-                    putExtra(Intent.EXTRA_STREAM, it)
+        val file = if (short) null else attachment(context, body)
+
+        val intents = mailPackages.map { pkg ->
+            if (file == null) {
+                // Bez załącznika: SENDTO mailto, które obsługuje każda aplikacja pocztowa
+                Intent(Intent.ACTION_SENDTO, "mailto:".toUri()).apply {
+                    setPackage(pkg)
+                    putExtra(Intent.EXTRA_EMAIL, arrayOf(AppConfig.SUPPORT_EMAIL))
+                    putExtra(Intent.EXTRA_SUBJECT, subject)
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+            } else {
+                Intent(Intent.ACTION_SEND).apply {
+                    setPackage(pkg)
+                    type = "message/rfc822"
+                    putExtra(Intent.EXTRA_EMAIL, arrayOf(AppConfig.SUPPORT_EMAIL))
+                    putExtra(Intent.EXTRA_SUBJECT, subject)
+                    putExtra(Intent.EXTRA_TEXT, text)
+                    putExtra(Intent.EXTRA_STREAM, file)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
             }
-            // Pokaż tylko aplikacje pocztowe
-            selector = Intent(Intent.ACTION_SENDTO, "mailto:".toUri())
         }
         return runCatching {
-            context.startActivity(Intent.createChooser(intent, L.s(R.string.report_send_email)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val start = if (intents.size == 1) {
+                intents.first()
+            } else {
+                Intent.createChooser(intents.first(), L.s(R.string.report_send_email))
+                    .putExtra(Intent.EXTRA_INITIAL_INTENTS, intents.drop(1).toTypedArray())
+            }
+            context.startActivity(start.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.isSuccess
     }
 

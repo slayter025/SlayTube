@@ -29,6 +29,7 @@ data class Track(
     val duration: Long?,
     val size: Long,
     val addedAt: Long,
+    val clipped: Boolean = false,
 )
 
 data class Artist(val name: String, val tracks: List<Track>)
@@ -56,9 +57,10 @@ object Library {
                     uri = f.uri,
                     mime = f.mime,
                     thumbnail = t.thumbnail,
-                    duration = if (multi) null else t.duration,
+                    duration = if (multi) null else t.effectiveDuration,
                     size = f.size,
                     addedAt = t.finishedAt.takeIf { it > 0 } ?: t.createdAt,
+                    clipped = t.spec.hasClip,
                 )
             }
         }

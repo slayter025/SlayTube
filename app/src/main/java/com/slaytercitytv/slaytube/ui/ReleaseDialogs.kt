@@ -1,6 +1,9 @@
 package com.slaytercitytv.slaytube.ui
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import com.slaytercitytv.slaytube.util.LastReport
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,6 +78,8 @@ fun UpdateDialog(release: AppRelease, onDismiss: () -> Unit) {
     val state by AppUpdater.state.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(28.dp)
     Dialog(onDismissRequest = { if (state !is UpdateState.Downloading) onDismiss() }) {
+        // Kolor tekstu z motywu (bez tego Dialog używa czarnego, niewidocznego na ciemnym tle)
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -180,6 +185,7 @@ fun UpdateDialog(release: AppRelease, onDismiss: () -> Unit) {
                 TextButton(onClick = onDismiss) { Text(L.s(R.string.update_later)) }
             }
         }
+        }
     }
 }
 
@@ -235,7 +241,21 @@ fun CrashPromptDialog(onReport: () -> Unit, onDismiss: () -> Unit) {
 @Composable
 fun ReportDialog(request: ReportRequest, onDismiss: () -> Unit, onToast: (String) -> Unit) {
     val context = LocalContext.current
-    var description by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf(request.description) }
+    // Każde zamknięcie okna zapisuje raport błędu razem z opisem, żeby można było wrócić do niego z Ustawień
+    val close = {
+        if (request.kind != ReportRequest.Kind.GENERAL) {
+            val last = LastReport.load(context)
+            val same = last != null && last.kind == request.kind && last.error == request.error && last.url == request.url
+            when {
+                // ten sam błąd: dopisz opis, zachowaj czas i pełny log zapisany przy błędzie
+                same -> LastReport.save(context, last.copy(description = description))
+                // starszy błąd otwarty z listy pobrań nie nadpisuje nowszego
+                (last?.time ?: 0L) <= request.time -> LastReport.save(context, request.copy(description = description))
+            }
+        }
+        onDismiss()
+    }
     var includeTech by remember { mutableStateOf(true) }
     var includeUrl by remember { mutableStateOf(true) }
     var showPreview by remember { mutableStateOf(false) }
@@ -243,7 +263,9 @@ fun ReportDialog(request: ReportRequest, onDismiss: () -> Unit, onToast: (String
     val body = Reports.body(context, request, description, includeTech, includeUrl)
     val shape = RoundedCornerShape(28.dp)
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = close) {
+        // Kolor tekstu z motywu (bez tego Dialog używa czarnego, niewidocznego na ciemnym tle)
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -271,8 +293,16 @@ fun ReportDialog(request: ReportRequest, onDismiss: () -> Unit, onToast: (String
                     )
                 }
             }
+            if (request.kind != ReportRequest.Kind.GENERAL) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    L.s(R.string.report_captured, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(request.time))),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             request.error?.let {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     it.lineSequence().firstOrNull().orEmpty(),
                     Modifier
@@ -321,22 +351,22 @@ fun ReportDialog(request: ReportRequest, onDismiss: () -> Unit, onToast: (String
                         .verticalScroll(rememberScrollState())
                         .padding(10.dp),
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
             Spacer(Modifier.height(14.dp))
             GradientButton(
                 text = L.s(R.string.report_send_email),
-                subtitle = AppConfig.SUPPORT_EMAIL,
                 icon = Icons.Rounded.Email,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                if (Reports.sendEmail(context, subject, body)) onDismiss()
+                if (Reports.sendEmail(context, subject, body)) close()
                 else onToast(L.s(R.string.report_no_mail_app))
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    onClick = { Reports.share(context, subject, body); onDismiss() },
+                    onClick = { Reports.share(context, subject, body); close() },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(18.dp),
                 ) {
@@ -357,9 +387,10 @@ fun ReportDialog(request: ReportRequest, onDismiss: () -> Unit, onToast: (String
                     Text(L.s(R.string.report_copy), maxLines = 1)
                 }
             }
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text(L.s(R.string.cancel))
+            TextButton(onClick = close, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(L.s(R.string.close))
             }
+        }
         }
     }
 }

@@ -161,7 +161,7 @@
     <string name="auto_update">Actualización automática</string>
     <string name="auto_update_sub">Buscar una nueva versión al iniciar</string>
     <string name="nightly">Canal nightly</string>
-    <string name="nightly_sub">Últimas correcciones del extractor, a diario</string>
+    <string name="nightly_sub">Acceso anticipado a las últimas correcciones del extractor, antes de que lleguen al canal estable. Útil justo después de cambios en YouTube, aunque estas versiones están menos probadas.</string>
     <string name="player_client">Cliente del reproductor de YouTube</string>
     <string name="client_auto">Automático (recomendado)</string>
     <string name="client_default_plus">Predeterminado + alternativos</string>
@@ -424,7 +424,7 @@
     <string name="update_now">Actualizar ahora</string>
     <string name="update_later">Más tarde</string>
     <string name="app_update_check">Buscar actualizaciones de la app</string>
-    <string name="app_update_sub">Versión instalada %1$s, las nuevas vienen de GitHub</string>
+    <string name="app_update_sub">Versión instalada: %1$s</string>
     <string name="app_up_to_date">Actualizada</string>
     <string name="app_up_to_date_toast">Tienes la última versión de SlayTube</string>
     <string name="app_update_error">Error</string>
@@ -445,6 +445,9 @@
     <string name="about_legal">SlayTube no está afiliado a YouTube ni a Google. Descarga solo contenido al que tengas derecho, por ejemplo tus propios vídeos o materiales permitidos por sus autores. Eres responsable de respetar los derechos de autor.</string>
     <string name="about_f8">Biblioteca musical, listas, suscripciones a canales y widgets</string>
     <string name="about_source">Código fuente</string>
+    <string name="clip_badge">Fragmento recortado</string>
+    <string name="report_captured">Error registrado: %1$s</string>
+    <string name="report_settings_last">Último error registrado: %1$s. Toca para enviar el informe</string>
     <string name="section_in_progress">En curso (%1$d)</string>
     <plurals name="files">
         <item quantity="one">%d archivo</item>

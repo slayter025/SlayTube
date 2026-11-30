@@ -1,6 +1,9 @@
 package com.slaytercitytv.slaytube.ui.sheet
 
 import android.view.ViewGroup
+import com.slaytercitytv.slaytube.ui.theme.SlayTheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -216,6 +219,9 @@ fun ClipEditorDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        // Edytor ma zawsze ciemny wygląd, niezależnie od motywu aplikacji
+        SlayTheme(forceDark = true) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -416,6 +422,8 @@ fun ClipEditorDialog(
                 }
                 Spacer(Modifier.height(8.dp))
             }
+        }
+        }
         }
     }
 }

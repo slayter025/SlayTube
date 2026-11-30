@@ -191,3 +191,7 @@ data class DownloadTask(
         }
     }
 }
+
+/** Faktyczna długość pobranego pliku: przy wyciętym fragmencie długość fragmentu, nie całego filmu. */
+val DownloadTask.effectiveDuration: Long?
+    get() = if (spec.hasClip) spec.clipEnd - spec.clipStart else duration

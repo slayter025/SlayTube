@@ -1,6 +1,7 @@
 package com.slaytercitytv.slaytube.ui
 
 import android.content.Intent
+import com.slaytercitytv.slaytube.util.LastReport
 import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -279,7 +280,8 @@ fun AppRoot(vm: MainViewModel) {
             onReport = {
                 CrashReporter.clear(context)
                 crashLog = null
-                vm.report = ReportRequest(ReportRequest.Kind.CRASH, error = log.lineSequence().drop(1).firstOrNull(), log = log)
+                vm.report = LastReport.load(context)?.takeIf { it.kind == ReportRequest.Kind.CRASH }
+                    ?: ReportRequest(ReportRequest.Kind.CRASH, error = log.lineSequence().drop(1).firstOrNull(), log = log)
             },
             onDismiss = {
                 CrashReporter.clear(context)
