@@ -1,5 +1,6 @@
 package com.slaytercitytv.slaytube.util
 
+import com.slaytercitytv.slaytube.sites.Sites
 import android.net.Uri
 import androidx.core.net.toUri
 import com.slaytercitytv.slaytube.R
@@ -44,6 +45,7 @@ object Fmt {
     }
 
     fun quality(h: Int): String = when {
+        h <= 0 -> L.s(R.string.quality_best)
         h >= 4320 -> "8K"
         h >= 2160 -> "4K"
         h >= 1440 -> "1440p"
@@ -62,7 +64,8 @@ object Fmt {
 
 object Links {
     private val urlRegex = Regex("""https?://[^\s"'<>]+""")
-    private val bareDomain = Regex("""^(www\.|m\.|music\.)?(youtube\.com|youtu\.be)/""", RegexOption.IGNORE_CASE)
+    // link bez https://, np. youtu.be/xyz albo cda.pl/video/123
+    private val bareDomain = Regex("""^([\w-]+\.)+[a-z]{2,}/\S*""", RegexOption.IGNORE_CASE)
 
     fun extract(text: String): String? =
         urlRegex.find(text)?.value?.trimEnd('.', ',', ')', ']', '!')
@@ -81,7 +84,7 @@ object Links {
 
     private fun uri(url: String): Uri? = runCatching { url.toUri() }.getOrNull()
 
-    /** Strona filmu, którą da się pobrać (do pokazania przycisku w przeglądarce). */
+    /** strona filmu do pobrania (przycisk w przeglądarce) */
     fun isDownloadable(url: String?): Boolean {
         url ?: return false
         val u = uri(url) ?: return false
@@ -94,8 +97,9 @@ object Links {
             (path.startsWith("/playlist") && u.getQueryParameterSafe("list") != null)
     }
 
-    /** Playlisty i kanały (pobierane jako lista). */
+    /** playlisty i kanały YT, pobierane jako lista (inne strony rozpoznaje silnik) */
     fun isCollection(url: String): Boolean {
+        if (!Sites.isYouTube(url)) return false
         val u = uri(url) ?: return false
         val path = u.path ?: ""
         if (path.startsWith("/playlist")) return true
@@ -106,6 +110,7 @@ object Links {
     }
 
     fun isChannel(url: String): Boolean {
+        if (!Sites.isYouTube(url)) return false
         val path = uri(url)?.path ?: return false
         return path.startsWith("/@") || path.startsWith("/channel/") || path.startsWith("/c/") || path.startsWith("/user/")
     }
@@ -116,8 +121,9 @@ object Links {
         runCatching { getQueryParameter(name) }.getOrNull()?.takeIf { it.isNotBlank() }
 }
 
-/** Czytelny komunikat z wyjątku yt-dlp. */
-fun cleanError(e: Throwable): String {
+/** czytelny komunikat z wyjątku yt-dlp */
+/** url opcjonalnie, żeby 403 z YouTube nie dostało komunikatu o blokadzie strony */
+fun cleanError(e: Throwable, url: String? = null): String {
     val raw = (e.message ?: e.toString()).trim()
     val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
     val errLine = lines.lastOrNull { it.startsWith("ERROR:") } ?: lines.lastOrNull() ?: raw
@@ -130,11 +136,32 @@ fun cleanError(e: Throwable): String {
         msg.contains("Unable to resolve host", true) || msg.contains("Failed to resolve", true) ||
             msg.contains("Errno 7", true) -> L.s(R.string.err_offline)
         msg.contains("Requested format is not available", true) -> L.s(R.string.err_format)
+        // inne strony
+        msg.contains("Unsupported URL", true) -> L.s(R.string.err_unsupported)
+        msg.contains("DRM", false) -> L.s(R.string.err_drm)
+        isGeoBlock(msg) -> L.s(R.string.err_geo)
+        msg.contains("premium", true) || msg.contains("subscription", true) -> L.s(R.string.err_premium)
+        msg.contains("login", true) || msg.contains("log in", true) || msg.contains("sign in", true) ||
+            msg.contains("--cookies", true) || msg.contains("account", true) -> L.s(R.string.err_login)
+        msg.contains("No video formats found", true) || msg.contains("No media found", true) -> L.s(R.string.err_no_media)
+        msg.contains("HTTP Error 403", true) && !com.slaytercitytv.slaytube.sites.Sites.isYouTube(url) -> L.s(R.string.err_blocked)
+        msg.contains("HTTP Error 404", true) || msg.contains("HTTP Error 410", true) -> L.s(R.string.err_gone)
         else -> hideEngineNames(msg).take(400)
     }
 }
 
-/** Komunikaty silnika bez nazw narzędzi i odnośników do ich dokumentacji. */
+// GeoRestrictedError i to, co strony same zwracają o blokadzie regionalnej
+private val geoPatterns = listOf(
+    "geo restrict", "geo-restrict", "georestrict", "geo restriction", "geoblock", "geo-block", "geo block",
+    "geoip", "geo ip", "geo-ip", "geolocation", "geo-fenc", "geofenc",
+    "not available in your country", "not available from your location", "from your location",
+    "in your region", "in your country", "your country", "available only in",
+    "only available in", "not available in this region", "region lock",
+)
+
+private fun isGeoBlock(text: String): Boolean = geoPatterns.any { text.contains(it, true) }
+
+/** komunikaty silnika bez nazw narzędzi i linków do ich docsów */
 private fun hideEngineNames(text: String): String = text
     .replace(Regex("""(?i)\s*(see|refer to|check)?\s*https?://\S*(yt-dlp|youtube-dl|ffmpeg)\S*"""), "")
     .replace(Regex("""(?i)\s*(Use|Run|Try)\s+--[\w-]+[^.]*\.?"""), "")

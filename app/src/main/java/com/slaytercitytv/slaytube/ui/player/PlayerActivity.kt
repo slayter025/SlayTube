@@ -113,7 +113,7 @@ class PlayerActivity : ComponentActivity() {
         controller.value?.let { loadFromIntent(intent, it) }
     }
 
-    /** Ładuje nowe pliki lub strumień. Bez danych w intencji tylko pokazuje to, co już gra. */
+    /** ładuje pliki albo strumień, bez danych w intencie tylko pokazuje co gra */
     private fun loadFromIntent(intent: Intent, c: MediaController) {
         val uris = intent.getStringArrayListExtra(EXTRA_URIS) ?: return
         if (uris.isEmpty()) return
@@ -124,6 +124,8 @@ class PlayerActivity : ComponentActivity() {
         val artists = intent.getStringArrayListExtra(EXTRA_ARTISTS)
         val artworks = intent.getStringArrayListExtra(EXTRA_ARTWORKS)
         val audio = intent.getBooleanExtra(EXTRA_AUDIO, false)
+        // playlista może mieszać muzykę i filmy, wtedy rodzaj jest osobno dla każdej pozycji
+        val audios = intent.getBooleanArrayExtra(EXTRA_AUDIOS)
         val audioStream = intent.getStringExtra(EXTRA_AUDIO_STREAM)
         val ua = intent.getStringExtra(EXTRA_UA)
         val start = intent.getIntExtra(EXTRA_START, 0).coerceIn(0, uris.size - 1)
@@ -148,7 +150,7 @@ class PlayerActivity : ComponentActivity() {
                         .setTitle(itemTitle)
                         .setArtist(itemArtist)
                         .setArtworkUri(itemArt?.toUri())
-                        .setExtras(bundleOf(PlaybackService.EXTRA_IS_AUDIO to audio))
+                        .setExtras(bundleOf(PlaybackService.EXTRA_IS_AUDIO to (audios?.getOrNull(i) ?: audio)))
                         .build()
                 )
                 .build()
@@ -184,7 +186,7 @@ class PlayerActivity : ComponentActivity() {
         else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 
-    // ---------- Obraz w obrazie ----------
+    // --- PiP ---
 
     private fun canPip(): Boolean {
         val c = controller.value ?: return false
@@ -241,7 +243,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        // Android 12+ przechodzi w PiP sam (setAutoEnterEnabled)
+        // od Androida 12 PiP wchodzi sam (setAutoEnterEnabled)
         if (Build.VERSION.SDK_INT < 31 && controller.value?.isPlaying == true) enterPip()
     }
 
@@ -249,7 +251,7 @@ class PlayerActivity : ComponentActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip.value = isInPictureInPictureMode
         if (!isInPictureInPictureMode && lifecycle.currentState == Lifecycle.State.CREATED) {
-            // Okienko PiP zostało zamknięte przez użytkownika
+            // user zamknął okienko PiP
             controller.value?.pause()
             finishAndRemoveTask()
         }
@@ -258,7 +260,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (isInPictureInPictureMode || isFinishing) return
-        // Wyjście z aplikacji bez PiP: gramy dalej tylko przy włączonym odtwarzaniu w tle
+        // wyjście bez PiP: gramy dalej tylko z włączonym odtwarzaniem w tle
         if (!Settings.current.backgroundPlay) controller.value?.pause()
     }
 
@@ -295,6 +297,7 @@ class PlayerActivity : ComponentActivity() {
         private const val EXTRA_START = "start"
         private const val EXTRA_SHUFFLE = "shuffle"
         private const val EXTRA_AUDIO = "audio"
+        private const val EXTRA_AUDIOS = "audios"
         private const val EXTRA_AUDIO_STREAM = "audio_stream"
         private const val EXTRA_UA = "ua"
         private const val ACTION_PIP = "com.slaytercitytv.slaytube.PIP"
@@ -303,7 +306,7 @@ class PlayerActivity : ComponentActivity() {
         private const val PIP_TOGGLE = 2
         private const val PIP_FORWARD = 3
 
-        /** Intencja do odtworzenia plików z pamięci telefonu (używana też przez widżety). */
+        /** intencja na pliki z telefonu (widżety też tego używają) */
         fun filesIntent(
             context: Context,
             uris: List<String>,
@@ -316,6 +319,7 @@ class PlayerActivity : ComponentActivity() {
             artworks: List<String?>? = null,
             start: Int = 0,
             shuffle: Boolean = false,
+            audios: List<Boolean>? = null,
         ): Intent {
             val i = Intent(context, PlayerActivity::class.java)
                 .putStringArrayListExtra(EXTRA_URIS, ArrayList(uris))
@@ -329,10 +333,11 @@ class PlayerActivity : ComponentActivity() {
             if (names != null) i.putStringArrayListExtra(EXTRA_NAMES, ArrayList(names))
             if (artists != null) i.putStringArrayListExtra(EXTRA_ARTISTS, ArrayList(artists))
             if (artworks != null) i.putStringArrayListExtra(EXTRA_ARTWORKS, ArrayList(artworks.map { it.orEmpty() }))
+            if (audios != null) i.putExtra(EXTRA_AUDIOS, audios.toBooleanArray())
             return i
         }
 
-        /** Pliki z pamięci telefonu. */
+        /** pliki z telefonu */
         fun startFiles(
             context: Context,
             uris: List<String>,
@@ -345,7 +350,7 @@ class PlayerActivity : ComponentActivity() {
             context.startActivity(filesIntent(context, uris, title, artist, artwork, audio, names))
         }
 
-        /** Kolejka utworów z biblioteki. */
+        /** kolejka z biblioteki */
         fun startTracks(context: Context, tracks: List<com.slaytercitytv.slaytube.data.Track>, start: Int, shuffle: Boolean) {
             if (tracks.isEmpty()) return
             context.startActivity(
@@ -355,17 +360,18 @@ class PlayerActivity : ComponentActivity() {
                     title = tracks[start.coerceIn(0, tracks.size - 1)].title,
                     artist = null,
                     artwork = null,
-                    audio = true,
+                    audio = tracks.none { it.isVideo },
                     names = tracks.map { it.title },
                     artists = tracks.map { it.artist },
                     artworks = tracks.map { it.thumbnail },
                     start = start,
                     shuffle = shuffle,
+                    audios = tracks.map { !it.isVideo },
                 )
             )
         }
 
-        /** Strumień online (obraz i opcjonalnie osobny dźwięk). */
+        /** strumień online (obraz + opcjonalnie osobny dźwięk) */
         fun startStream(
             context: Context,
             video: String,

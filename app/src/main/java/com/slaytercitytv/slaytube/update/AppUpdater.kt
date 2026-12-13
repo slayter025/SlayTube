@@ -18,7 +18,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Wydanie aplikacji opublikowane w GitHub Releases. */
+/** wydanie z GitHub Releases */
 data class AppRelease(
     val version: String,
     val notes: String,
@@ -38,10 +38,7 @@ sealed interface UpdateState {
     data class Failed(val message: String) : UpdateState
 }
 
-/**
- * Sprawdza najnowsze wydanie w repozytorium GitHub, pobiera APK pasujący do procesora
- * telefonu i otwiera systemowy instalator. Bez kluczy i logowania (publiczne API GitHuba).
- */
+/** Update z GitHub Releases: najnowsze wydanie, APK pod ABI telefonu, systemowy instalator. Publiczne API, bez tokenów. */
 object AppUpdater {
     private const val PREFS = "app_update"
     private const val CHECK_EVERY = 24L * 60 * 60 * 1000
@@ -49,7 +46,7 @@ object AppUpdater {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
-    /** Czy pokazać okno z nową wersją (po automatycznym sprawdzeniu). */
+    /** czy pokazać okno nowej wersji (po auto sprawdzeniu) */
     private val _prompt = MutableStateFlow<AppRelease?>(null)
     val prompt: StateFlow<AppRelease?> = _prompt.asStateFlow()
 
@@ -57,7 +54,7 @@ object AppUpdater {
         _prompt.value = null
     }
 
-    /** Automatyczne sprawdzenie najwyżej raz na dobę; nowa wersja pokazuje okno. */
+    /** auto sprawdzenie max raz na dobę */
     suspend fun autoCheck(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val last = prefs.getLong("last_check", 0)
@@ -70,7 +67,7 @@ object AppUpdater {
         }
     }
 
-    /** Ręczne sprawdzenie z ustawień. */
+    /** ręcznie z ustawień */
     suspend fun check(context: Context): UpdateState {
         _state.value = UpdateState.Checking
         val result = try {
@@ -100,7 +97,7 @@ object AppUpdater {
             val apks = (0 until assets.length()).map { assets.getJSONObject(it) }
                 .filter { it.optString("name").endsWith(".apk", ignoreCase = true) }
             if (apks.isEmpty()) return@withContext null
-            // Najpierw APK dla procesora telefonu, potem uniwersalny, na końcu cokolwiek
+            // najpierw APK pod ABI, potem universal, potem cokolwiek
             val abis = Build.SUPPORTED_ABIS.toList()
             val pick = abis.firstNotNullOfOrNull { abi -> apks.firstOrNull { it.optString("name").contains(abi, true) } }
                 ?: apks.firstOrNull { it.optString("name").contains("universal", true) }
@@ -118,7 +115,7 @@ object AppUpdater {
         }
     }
 
-    /** Porównanie wersji typu 1.2.3 (brakujące części = 0, tekst po myślniku pomijany). */
+    /** porównanie 1.2.3 (brakujące = 0, sufiks po myślniku olewam) */
     fun isNewer(remote: String, local: String): Boolean {
         fun parts(v: String) = v.substringBefore('-').split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
         val a = parts(remote)
@@ -198,7 +195,7 @@ object AppUpdater {
         }
     }
 
-    /** Otwiera instalator; bez zgody na instalowanie najpierw otwiera ustawienia tej zgody. */
+    /** otwiera instalator, a bez zgody najpierw ekran tej zgody */
     fun install(context: Context, file: File) {
         if (!canInstall(context)) {
             openInstallPermission(context)

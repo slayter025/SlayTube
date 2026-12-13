@@ -53,7 +53,7 @@ import com.slaytercitytv.slaytube.util.L
 
 data class NavDest(val label: String, val icon: ImageVector, val badge: Int = 0, val badgeColor: Color = Brand.Red)
 
-/** Wysuwane menu boczne w stylu aplikacji: logo z poświatą, pozycje z gradientowym wskaźnikiem. */
+/** Menu boczne: logo z poświatą, wskaźnik z gradientem */
 @Composable
 fun SlayDrawer(
     dests: List<NavDest>,
@@ -85,7 +85,7 @@ fun SlayDrawer(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // Nagłówek
+            // nagłówek
             Row(
                 Modifier.padding(start = 22.dp, end = 16.dp, top = 22.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -217,7 +217,7 @@ private fun DrawerItem(d: NavDest, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Górny pasek w trybie menu bocznego: przycisk menu, logo i nazwa aktualnej sekcji. */
+/** górny pasek w trybie menu bocznego */
 @Composable
 fun SlayTopBar(badge: Int, onMenu: () -> Unit) {
     Row(

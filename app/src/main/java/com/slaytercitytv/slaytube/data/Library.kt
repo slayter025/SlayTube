@@ -16,7 +16,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-/** Utwór w bibliotece: jeden plik audio z pobranego zadania. */
+/** Jeden plik audio albo wideo z pobranego zadania */
 data class Track(
     val id: String,
     val taskId: String,
@@ -30,6 +30,7 @@ data class Track(
     val size: Long,
     val addedAt: Long,
     val clipped: Boolean = false,
+    val isVideo: Boolean = false,
 )
 
 data class Artist(val name: String, val tracks: List<Track>)
@@ -42,7 +43,7 @@ object Library {
     fun cleanName(fileName: String): String =
         fileName.substringBeforeLast('.').replace(idSuffix, "").replace(indexPrefix, "").trim()
 
-    /** Wszystkie utwory audio z pobranych zadań, najnowsze pierwsze. */
+    /** utwory audio z pobranych, najnowsze na górze */
     fun tracks(tasks: List<DownloadTask>): List<Track> = tasks
         .filter { it.status == TaskStatus.DONE && it.spec.kind == DownloadKind.AUDIO }
         .flatMap { t ->
@@ -66,6 +67,36 @@ object Library {
         }
         .sortedByDescending { it.addedAt }
 
+    private val videoExt = setOf("mp4", "mkv", "webm", "mov", "avi", "m4v", "3gp", "ts", "flv")
+
+    /** filmy z pobranych (bez napisów, miniatur i innych plików obok), najnowsze na górze */
+    fun videos(tasks: List<DownloadTask>): List<Track> = tasks
+        .filter { it.status == TaskStatus.DONE && it.spec.kind == DownloadKind.VIDEO }
+        .flatMap { t ->
+            val files = t.outputs.filter { f ->
+                f.mime.startsWith("video/") || f.name.substringAfterLast('.', "").lowercase() in videoExt
+            }
+            files.mapIndexed { i, f ->
+                val multi = files.size > 1
+                Track(
+                    id = "${t.id}#v${t.outputs.indexOf(f)}",
+                    taskId = t.id,
+                    title = if (multi) cleanName(f.name) else t.title,
+                    artist = t.uploader ?: t.artist ?: L.s(R.string.unknown_artist),
+                    album = if (multi) t.title else null,
+                    uri = f.uri,
+                    mime = f.mime.ifBlank { "video/*" },
+                    thumbnail = t.thumbnail,
+                    duration = if (multi) null else t.effectiveDuration,
+                    size = f.size,
+                    addedAt = t.finishedAt.takeIf { it > 0 } ?: t.createdAt,
+                    clipped = t.spec.hasClip,
+                    isVideo = true,
+                )
+            }
+        }
+        .sortedByDescending { it.addedAt }
+
     fun artists(tracks: List<Track>): List<Artist> = tracks
         .groupBy { it.artist }
         .map { (name, list) -> Artist(name, list) }
@@ -79,7 +110,7 @@ object Library {
 
 data class Playlist(val id: String, val name: String, val trackIds: List<String>, val createdAt: Long)
 
-/** Własne playlisty, zapisywane w pliku JSON. */
+/** Playlisty usera, trzymane w JSON */
 object PlaylistStore {
     private lateinit var file: File
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)

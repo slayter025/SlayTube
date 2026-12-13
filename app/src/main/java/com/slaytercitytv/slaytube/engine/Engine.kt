@@ -21,11 +21,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Silnik: youtubedl-android osadza Pythona, yt-dlp (z jego ekstraktorem YouTube) i ffmpeg.
- * Przy starcie aplikacja może sama zaktualizować yt-dlp do najnowszej wersji z GitHuba,
- * dzięki czemu zawsze działa aktualny kod z yt_dlp/extractor/youtube.
+ * Silnik = youtubedl-android (python + yt-dlp + ffmpeg).
+ * Przy starcie może sam podbić yt-dlp z GitHuba, więc ekstraktor YT jest zawsze świeży.
  */
-// Trzyma tylko applicationContext (żyje tyle co aplikacja), więc nie ma wycieku pamięci
+// tylko applicationContext, więc leaka nie ma
 @SuppressLint("StaticFieldLeak")
 object Engine {
     sealed interface State {
@@ -48,6 +47,9 @@ object Engine {
                 YoutubeDL.getInstance().init(app)
                 FFmpeg.getInstance().init(app)
                 _state.value = State.Ready(YoutubeDL.getInstance().version(app))
+                // rozpakowanie (raz po instalacji / update) + rozgrzanie workera
+                EngineHost.prepare()
+                EngineHost.warmUp()
                 val dayMs = 12L * 60 * 60 * 1000
                 if (Settings.current.autoUpdate && System.currentTimeMillis() - Settings.lastUpdateCheck > dayMs) {
                     runCatching { update(silent = true) }
@@ -62,7 +64,7 @@ object Engine {
 
     @Volatile private var mediaVersionCache: String? = null
 
-    /** Wersja modułu multimediów, odczytana z diagnostyki silnika (wynik jest zapamiętywany). */
+    /** wersja ffmpeg wyciągnięta z -v, cache'owana */
     suspend fun mediaModuleVersion(): String? = withContext(Dispatchers.IO) {
         mediaVersionCache?.let { return@withContext it }
         awaitReady()
@@ -84,7 +86,7 @@ object Engine {
         if (s is State.Error) throw IllegalStateException(L.s(R.string.engine_failed, s.message))
     }
 
-    /** Aktualizuje yt-dlp. Zwraca komunikat dla użytkownika. */
+    /** update yt-dlp, zwraca tekst dla usera */
     suspend fun update(silent: Boolean = false): String = withContext(Dispatchers.IO) {
         awaitReady()
         updateMutex.withLock {
@@ -94,14 +96,29 @@ object Engine {
             try {
                 val channel = if (Settings.current.nightly) YoutubeDL.UpdateChannel.NIGHTLY
                 else YoutubeDL.UpdateChannel.STABLE
-                val status = ytdl.updateYoutubeDL(app, channel)
+                // worker siedzi na plikach silnika, więc na czas update go ubijam
+                EngineHost.shutdown()
+                val status = EngineHost.exclusive { ytdl.updateYoutubeDL(app, channel) }
                 Settings.lastUpdateCheck = System.currentTimeMillis()
                 val v = ytdl.version(app)
                 _state.value = State.Ready(v)
+                if (status == YoutubeDL.UpdateStatus.DONE) {
+                    InfoCache.clear()
+                    scope.launch {
+                        EngineHost.prepare()
+                        EngineHost.warmUp()
+                    }
+                } else {
+                    EngineHost.warmUp()
+                }
                 if (status == YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE) L.s(R.string.engine_up_to_date, v ?: "")
                 else L.s(R.string.engine_updated, v ?: "")
             } catch (e: Throwable) {
                 _state.value = State.Ready(previous)
+                scope.launch {
+                    EngineHost.prepare()
+                    EngineHost.warmUp()
+                }
                 if (silent) "" else throw IllegalStateException(L.s(R.string.engine_update_failed, cleanError(e)))
             }
         }

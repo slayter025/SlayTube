@@ -34,7 +34,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/** Obserwowany kanał. autoMode: "none", "audio" albo "video". */
+/** autoMode: none / audio / video */
 data class Subscription(
     val url: String,
     val name: String,
@@ -45,7 +45,7 @@ data class Subscription(
     val lastChecked: Long = 0,
 )
 
-/** Film w zakładce "Nowe". */
+/** film w zakładce Nowe */
 data class FeedItem(
     val id: String,
     val url: String,
@@ -112,7 +112,7 @@ object SubscriptionStore {
         }.getOrDefault(emptyList())
     }
 
-    /** Dodaje kanał: pobiera jego najnowsze filmy i pokazuje kilka w zakładce "Nowe". */
+    /** dodaje kanał i wrzuca kilka jego ostatnich filmów do Nowych */
     suspend fun subscribe(url: String): Subscription = mutex.withLock {
         val feed = YtDlp.channelFeed(url)
         _subs.value.firstOrNull { it.url == feed.url }?.let { return@withLock it }
@@ -163,7 +163,7 @@ object SubscriptionStore {
         }
     }
 
-    /** Sprawdza wszystkie kanały. Zwraca nowe filmy. */
+    /** sprawdza wszystkie kanały, zwraca nowe filmy */
     suspend fun checkAll(context: Context): List<FeedItem> = mutex.withLock {
         val found = mutableListOf<FeedItem>()
         for (sub in _subs.value) {
@@ -205,7 +205,7 @@ object SubscriptionStore {
             artist = item.channel,
             channelUrl = item.channelUrl,
         )
-        // Z tła pobieranie idzie przez zadania zaplanowane (warunki z ustawień: Wi-Fi, ładowanie, noc)
+        // w tle idzie przez scheduler, żeby trzymać się warunków z ustawień (wifi, ładowanie, noc)
         DownloadScheduler.schedule(context, task)
     }
 
@@ -238,7 +238,7 @@ object SubscriptionStore {
         }
     }
 
-    // ---------------- Praca w tle ----------------
+    // --- praca w tle ---
 
     private const val WORK = "subscriptions_check"
 
@@ -272,7 +272,7 @@ object SubscriptionStore {
         val style = NotificationCompat.InboxStyle()
         items.take(5).forEach { style.addLine("${it.channel}: ${it.title}") }
         val n = NotificationCompat.Builder(context, SlayTubeApp.CHANNEL_SUBS)
-            .setSmallIcon(R.drawable.ic_stat_download)
+            .setSmallIcon(R.drawable.ic_stat_app)
             .setColor(0xFFFF2E63.toInt())
             .setContentTitle(L.s(R.string.notif_new_videos, items.size))
             .setContentText(items.first().let { "${it.channel}: ${it.title}" })

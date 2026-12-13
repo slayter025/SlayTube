@@ -1,5 +1,21 @@
 package com.slaytercitytv.slaytube.ui.settings
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.LightMode
+import com.slaytercitytv.slaytube.engine.InfoCache
+import com.slaytercitytv.slaytube.data.LoginPreset
+import com.slaytercitytv.slaytube.data.Network
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.VpnLock
+import androidx.compose.material.icons.rounded.AccountCircle
 import android.content.Context
 import com.slaytercitytv.slaytube.util.LastReport
 import androidx.core.net.toUri
@@ -43,10 +59,12 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Photo
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tag
@@ -99,6 +117,16 @@ import com.slaytercitytv.slaytube.util.findActivity
 import kotlinx.coroutines.launch
 import android.provider.Settings as AndroidSettings
 
+// zakładki zamiast jednej długiej listy
+private enum class Section(val title: Int, val icon: ImageVector) {
+    GENERAL(R.string.stab_general, Icons.Rounded.Tune),
+    DOWNLOADS(R.string.stab_downloads, Icons.Rounded.Download),
+    NETWORK(R.string.stab_network, Icons.Rounded.Public),
+    SCHEDULE(R.string.stab_schedule, Icons.Rounded.Schedule),
+    ENGINE(R.string.stab_engine, Icons.Rounded.Memory),
+    ABOUT(R.string.stab_about, Icons.Rounded.Info),
+}
+
 private class Choice(val title: String, val options: List<Pair<String, String>>, val selected: String, val onPick: (String) -> Unit)
 
 private val languages = listOf("" to "", "pl" to "Polski", "en" to "English", "es" to "Español")
@@ -130,23 +158,39 @@ fun SettingsScreen(vm: MainViewModel) {
     var choice by remember { mutableStateOf<Choice?>(null) }
     var showAbout by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
+    val net by Network.state.collectAsStateWithLifecycle()
+    val accounts by Network.accounts.collectAsStateWithLifecycle()
+    var showAccounts by remember { mutableStateOf(false) }
+    var showProxy by remember { mutableStateOf(false) }
+    var login by remember { mutableStateOf<LoginPreset?>(null) }
+    var section by rememberSaveable { mutableStateOf(Section.GENERAL) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(section) { listState.scrollToItem(0) }
+    // otwarcie z panelu pobierania (np. błąd "wymaga zalogowania")
+    LaunchedEffect(vm.settingsRequest) {
+        when (vm.settingsRequest) {
+            "accounts" -> { section = Section.NETWORK; showAccounts = true }
+            "proxy" -> { section = Section.NETWORK; showProxy = true }
+        }
+        vm.settingsRequest = null
+    }
     val updateState by AppUpdater.state.collectAsStateWithLifecycle()
     val updScope = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
 
+    Column(Modifier.fillMaxSize()) {
+    Text(
+        L.s(R.string.settings_title), style = MaterialTheme.typography.headlineMedium,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp)
+    )
+    SectionTabs(section) { section = it }
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
-            Text(
-                L.s(R.string.settings_title), style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-
-        item {
+        if (section == Section.ENGINE) item {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -191,7 +235,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        item {
+        if (section == Section.GENERAL) item {
             Group(L.s(R.string.group_app)) {
                 ChoiceRow(Icons.Rounded.Language, L.s(R.string.language), languageLabel(s.language)) {
                     choice = Choice(
@@ -230,7 +274,40 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        item {
+        if (section == Section.GENERAL) item {
+            Group(L.s(R.string.group_screen)) {
+                SwitchRow(Icons.Rounded.LightMode, L.s(R.string.keep_screen), L.s(R.string.keep_screen_sub), s.keepScreenOn) { v ->
+                    Settings.update { it.copy(keepScreenOn = v) }
+                }
+            }
+        }
+
+        if (section == Section.NETWORK) item {
+            Group(L.s(R.string.group_network)) {
+                ChoiceRow(
+                    Icons.Rounded.AccountCircle, L.s(R.string.accounts_title),
+                    accounts.size.takeIf { it > 0 }?.toString() ?: L.s(R.string.accounts_none),
+                    L.s(R.string.accounts_sub),
+                ) { showAccounts = true }
+                ChoiceRow(
+                    Icons.Rounded.VpnLock, L.s(R.string.proxy_title), proxyLabel(net.proxyMode), L.s(R.string.proxy_sub),
+                ) { showProxy = true }
+                ChoiceRow(
+                    Icons.Rounded.Public, L.s(R.string.country_title), countryLabel(net.country), L.s(R.string.country_sub),
+                ) {
+                    choice = Choice(
+                        L.s(R.string.country_title),
+                        (listOf("", "never") + Network.countries).map { it to countryLabel(it) },
+                        net.country,
+                    ) { v ->
+                        Network.update { it.copy(country = v) }
+                        InfoCache.clear()
+                    }
+                }
+            }
+        }
+
+        if (section == Section.ENGINE) item {
             Group(L.s(R.string.group_engine)) {
                 SwitchRow(Icons.Rounded.Update, L.s(R.string.auto_update), L.s(R.string.auto_update_sub), s.autoUpdate) { v ->
                     Settings.update { it.copy(autoUpdate = v) }
@@ -246,10 +323,17 @@ fun SettingsScreen(vm: MainViewModel) {
                         Settings.update { it.copy(playerClient = v) }
                     }
                 }
+                SwitchRow(Icons.Rounded.Speed, L.s(R.string.fast_analysis), L.s(R.string.fast_analysis_sub), s.fastAnalysis) { v ->
+                    Settings.update { it.copy(fastAnalysis = v) }
+                }
+                SwitchRow(Icons.Rounded.Compress, L.s(R.string.light_analysis), L.s(R.string.light_analysis_sub), s.lightAnalysis) { v ->
+                    Settings.update { it.copy(lightAnalysis = v) }
+                    com.slaytercitytv.slaytube.engine.InfoCache.clear()
+                }
             }
         }
 
-        item {
+        if (section == Section.DOWNLOADS) item {
             Group(L.s(R.string.group_defaults)) {
                 ChoiceRow(Icons.Rounded.Layers, L.s(R.string.default_type), kindLabel(s.defaultKind)) {
                     choice = Choice(
@@ -290,7 +374,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        item {
+        if (section == Section.DOWNLOADS) item {
             Group(L.s(R.string.group_processing)) {
                 SwitchRow(Icons.Rounded.Photo, L.s(R.string.embed_thumb), L.s(R.string.embed_thumb_sub), s.embedThumbnail) { v ->
                     Settings.update { it.copy(embedThumbnail = v) }
@@ -300,6 +384,9 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
                 SwitchRow(Icons.Rounded.ViewTimeline, L.s(R.string.chapters), L.s(R.string.chapters_sub), s.embedChapters) { v ->
                     Settings.update { it.copy(embedChapters = v) }
+                }
+                SwitchRow(Icons.Rounded.ContentCut, L.s(R.string.fast_clip), L.s(R.string.fast_clip_sub), s.fastClip) { v ->
+                    Settings.update { it.copy(fastClip = v) }
                 }
                 SwitchRow(Icons.Rounded.Subtitles, L.s(R.string.subtitles), L.s(R.string.subtitles_sub, s.subLangs), s.subtitles) { v ->
                     Settings.update { it.copy(subtitles = v) }
@@ -317,7 +404,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        item {
+        if (section == Section.GENERAL) item {
             Group(L.s(R.string.group_player)) {
                 SwitchRow(Icons.Rounded.PictureInPictureAlt, L.s(R.string.pip), L.s(R.string.pip_sub), s.pip) { v ->
                     Settings.update { it.copy(pip = v) }
@@ -328,7 +415,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        item {
+        if (section == Section.DOWNLOADS) item {
             Group(L.s(R.string.group_performance)) {
                 ChoiceRow(Icons.Rounded.Speed, L.s(R.string.fragments), "${s.fragments}", L.s(R.string.fragments_sub)) {
                     choice = Choice(
@@ -346,7 +433,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        item {
+        if (section == Section.SCHEDULE) item {
             Group(L.s(R.string.group_schedule)) {
                 SwitchRow(Icons.Rounded.Wifi, L.s(R.string.wifi_only), L.s(R.string.wifi_only_sub), s.wifiOnly) { v ->
                     Settings.update { it.copy(wifiOnly = v) }
@@ -369,7 +456,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        item {
+        if (section == Section.SCHEDULE) item {
             Group(L.s(R.string.group_subs)) {
                 ChoiceRow(Icons.Rounded.Schedule, L.s(R.string.subs_interval), L.s(R.string.every_hours, s.subsIntervalHours)) {
                     choice = Choice(
@@ -387,7 +474,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        item {
+        if (section == Section.GENERAL) item {
             Group(L.s(R.string.group_storage)) {
                 InfoRow(Icons.Rounded.Folder, L.s(R.string.files_location), L.s(R.string.files_location_value))
                 ActionRow(Icons.Rounded.History, L.s(R.string.clear_history)) {
@@ -397,7 +484,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        item {
+        if (section == Section.ABOUT) item {
             Group(L.s(R.string.about)) {
                 ChoiceRow(Icons.Rounded.Info, L.s(R.string.about), "", L.s(R.string.about_sub)) { showAbout = true }
                 ChoiceRow(
@@ -428,7 +515,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         L.s(R.string.report_settings_last, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(it.time)))
                     } ?: L.s(R.string.report_settings_sub),
                 ) {
-                    // Zawsze ostatni przechwycony błąd; gdy go nie ma, zwykłe zgłoszenie
+                    // zawsze ostatni złapany błąd, a jak nie ma to zwykłe zgłoszenie
                     vm.report = lastReport ?: ReportRequest(ReportRequest.Kind.GENERAL)
                 }
                 ChoiceRow(Icons.Rounded.Gavel, L.s(R.string.licenses_title), "", L.s(R.string.licenses_settings_sub)) { showLicenses = true }
@@ -438,7 +525,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        item {
+        if (section == Section.ABOUT) item {
             Text(
                 L.s(R.string.footer),
                 style = MaterialTheme.typography.labelSmall,
@@ -449,9 +536,25 @@ fun SettingsScreen(vm: MainViewModel) {
             )
         }
     }
+    }
 
     if (showAbout) AboutDialog(onDismiss = { showAbout = false })
     if (showLicenses) LicensesDialog(onDismiss = { showLicenses = false })
+    if (showAccounts && login == null) {
+        AccountsDialog(onDismiss = { showAccounts = false }, onLogin = { login = it })
+    }
+    login?.let { p ->
+        LoginDialog(
+            preset = p,
+            onFinished = { saved ->
+                login = null
+                InfoCache.clear()
+                vm.toast(if (saved > 0) L.s(R.string.login_saved, p.name) else L.s(R.string.login_nothing))
+            },
+            onCancel = { login = null },
+        )
+    }
+    if (showProxy) ProxyDialog(onDismiss = { showProxy = false })
 
     choice?.let { c ->
         AlertDialog(
@@ -476,6 +579,32 @@ fun SettingsScreen(vm: MainViewModel) {
             },
             confirmButton = { TextButton(onClick = { choice = null }) { Text(L.s(R.string.close)) } },
         )
+    }
+}
+
+@Composable
+private fun SectionTabs(selected: Section, onSelect: (Section) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Section.entries.forEach { sec ->
+            FilterChip(
+                selected = sec == selected,
+                onClick = { onSelect(sec) },
+                label = { Text(L.s(sec.title)) },
+                leadingIcon = { Icon(sec.icon, null, Modifier.size(18.dp)) },
+                shape = RoundedCornerShape(50),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Brand.Pink,
+                    selectedLabelColor = Color.White,
+                    selectedLeadingIconColor = Color.White,
+                ),
+            )
+        }
     }
 }
 

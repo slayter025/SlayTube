@@ -6,6 +6,8 @@ import com.slaytercitytv.slaytube.util.LastReport
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.SlayTubeApp
@@ -15,6 +17,7 @@ import com.slaytercitytv.slaytube.data.Settings
 import com.slaytercitytv.slaytube.data.SupportPrompt
 import com.slaytercitytv.slaytube.data.TaskStatus
 import com.slaytercitytv.slaytube.engine.Engine
+import com.slaytercitytv.slaytube.engine.PreparedInfo
 import com.slaytercitytv.slaytube.engine.YtDlp
 import com.slaytercitytv.slaytube.ui.MainActivity
 import com.slaytercitytv.slaytube.util.ErrorLogs
@@ -24,11 +27,9 @@ import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CancellationException
 import java.io.File
 
-/**
- * Właściwe pobieranie jednego zadania: silnik, postęp, zapis do pamięci telefonu, powiadomienie.
- * Używane przez serwis pobierania i przez zadania w tle (zaplanowane pobierania, subskrypcje).
- */
+/** Pobieranie jednego zadania. Woła to serwis i workery (zaplanowane, subskrypcje). */
 object DownloadRunner {
+    private const val TAG = "SlayEngine"
 
     private class Tracker {
         var index = 1
@@ -36,6 +37,47 @@ object DownloadRunner {
         var lastUpdate = 0L
         var lastStatus: TaskStatus? = null
         val log = ArrayDeque<String>()
+        /** przy fragmencie silnik nie daje procentów */
+        var clip = false
+        /** sama okładka */
+        var thumbOnly = false
+
+        // czasy etapów, liczone od startu danej próby
+        val start = SystemClock.elapsedRealtime()
+        val attempts = mutableListOf<String>()
+        var attemptStart = start
+        var firstLine = 0L
+        var downloadStart = 0L
+        var firstProgress = 0L
+        var firstProgressWall = 0L
+        var downloadEnd = 0L
+
+        fun newAttempt(name: String) {
+            attempts += name
+            attemptStart = SystemClock.elapsedRealtime()
+            firstLine = 0L
+            downloadStart = 0L
+            firstProgress = 0L
+            firstProgressWall = 0L
+            downloadEnd = 0L
+        }
+
+        fun summary(createdAt: Long): String {
+            val end = SystemClock.elapsedRealtime()
+            fun sec(ms: Long) = "%.1fs".format(java.util.Locale.ROOT, ms / 1000.0)
+            fun rel(t: Long) = if (t > 0) sec(t - attemptStart) else "-"
+            return buildString {
+                append("path=").append(attempts.joinToString(">").ifEmpty { "-" })
+                append(" | first output ").append(rel(firstLine))
+                // tu analiza się skończyła i rusza właściwe pobieranie
+                append(" | analysis done ").append(rel(downloadStart))
+                append(" | first progress ").append(rel(firstProgress))
+                if (firstProgressWall > 0) append(" (from click ").append(sec(firstProgressWall - createdAt)).append(")")
+                if (firstProgress > 0) append(" | download ").append(sec((downloadEnd.takeIf { it > 0 } ?: end) - firstProgress))
+                if (downloadEnd > 0) append(" | processing ").append(sec(end - downloadEnd))
+                append(" | total ").append(sec(end - start))
+            }
+        }
     }
 
     private val itemRegex = Regex("""Downloading (?:item|video) (\d+) of (\d+)""")
@@ -57,12 +99,16 @@ object DownloadRunner {
         "[info] Writing video thumbnail" to R.string.post_thumb_write,
     )
 
-    /** Uruchamia zadanie; onChange wywoływane przy zmianach postępu (do odświeżania powiadomień). */
+    /** onChange do odświeżania powiadomienia */
     suspend fun run(context: Context, id: String, onChange: () -> Unit = {}) {
         val task = DownloadStore.get(id) ?: return
         if (task.status == TaskStatus.CANCELED) return
         val dir = File(context.cacheDir, "dl/$id")
-        val tracker = Tracker()
+        val infoFile = File(context.cacheDir, "dl-info/$id.json")
+        val tracker = Tracker().apply {
+            clip = task.spec.hasClip
+            thumbOnly = task.spec.kind == com.slaytercitytv.slaytube.data.DownloadKind.THUMBNAIL
+        }
         try {
             DownloadStore.update(id) {
                 it.copy(status = TaskStatus.PREPARING, message = L.s(R.string.msg_starting_download))
@@ -71,22 +117,38 @@ object DownloadRunner {
             Engine.awaitReady()
             dir.deleteRecursively()
             dir.mkdirs()
-            try {
-                val request = YtDlp.buildDownload(task, dir, Settings.current)
-                YoutubeDL.getInstance().execute(request, id) { progress, eta, line ->
+            val s = Settings.current
+            fun attempt(name: String, build: () -> com.yausername.youtubedl_android.YoutubeDLRequest) {
+                tracker.newAttempt(name)
+                dir.deleteRecursively()
+                dir.mkdirs()
+                YoutubeDL.getInstance().execute(build(), id) { progress, eta, line ->
                     onProgress(id, progress, eta, line, tracker, onChange)
                 }
+            }
+            fun canceled(e: Throwable) =
+                e is YoutubeDL.CanceledException || DownloadStore.get(id)?.status == TaskStatus.CANCELED
+            // 1. mamy zapisany wynik analizy -> od razu pobieranie, bez pytania YT drugi raz
+            val prepared = PreparedInfo.prepare(task, infoFile, s)
+            try {
+                when {
+                    prepared != null -> attempt("prepared") { YtDlp.buildDownload(task, dir, s, prepared = prepared) }
+                    // 2. nie mamy -> najpierw lekki klient (bez liczenia JS odtwarzacza)
+                    YtDlp.canQuickDownload(task, s) -> try {
+                        attempt("quick") { YtDlp.buildDownload(task, dir, s, quickClient = true) }
+                    } catch (e: Throwable) {
+                        if (canceled(e)) throw e
+                        Log.w(TAG, "quick start failed, normal path: ${e.message?.takeLast(200)}")
+                        attempt("normal") { YtDlp.buildDownload(task, dir, s) }
+                    }
+                    else -> attempt("normal") { YtDlp.buildDownload(task, dir, s) }
+                }
             } catch (e: Throwable) {
-                if (!YtDlp.isFormatError(e) || DownloadStore.get(id)?.status == TaskStatus.CANCELED) throw e
+                if (!YtDlp.isFormatError(e) || canceled(e)) throw e
                 DownloadStore.update(id) {
                     it.copy(status = TaskStatus.PREPARING, message = L.s(R.string.msg_retry_client))
                 }
-                dir.deleteRecursively()
-                dir.mkdirs()
-                val retry = YtDlp.buildDownload(task, dir, Settings.current, YtDlp.FALLBACK_CLIENTS)
-                YoutubeDL.getInstance().execute(retry, id) { progress, eta, line ->
-                    onProgress(id, progress, eta, line, tracker, onChange)
-                }
+                attempt("fallback") { YtDlp.buildDownload(task, dir, s, YtDlp.FALLBACK_CLIENTS) }
             }
             if (DownloadStore.get(id)?.status == TaskStatus.CANCELED) return
             DownloadStore.update(id) {
@@ -102,6 +164,7 @@ object DownloadRunner {
                     eta = -1, finishedAt = System.currentTimeMillis()
                 )
             }
+            Log.i(TAG, "download ${id.take(8)} done: ${tracker.summary(task.createdAt)}")
             notifyFinished(context, task, null)
             SupportPrompt.onDownloadCompleted()
         } catch (e: YoutubeDL.CanceledException) {
@@ -111,16 +174,17 @@ object DownloadRunner {
             throw e
         } catch (e: Throwable) {
             if (DownloadStore.get(id)?.status == TaskStatus.CANCELED) return
-            val msg = cleanError(e)
-            // Pełny log błędu do zgłoszenia (ostatnie linie silnika + surowy komunikat)
+            val msg = cleanError(e, task.url)
+            // log do zgłoszenia: ostatnie linie silnika + surowy błąd
             val log = buildString {
                 tracker.log.forEach { appendLine(it) }
                 appendLine("----")
+                appendLine(tracker.summary(task.createdAt))
                 appendLine(e.toString())
                 (e.message ?: "").lineSequence().take(40).forEach { appendLine(it) }
             }
             ErrorLogs.save(context, id, log)
-            // Zapisany od razu: ten raport będzie czekał w Ustawieniach → Zgłoś problem
+            // zapisuję od razu, żeby raport czekał w Ustawienia > Zgłoś problem
             LastReport.save(
                 context,
                 ReportRequest(ReportRequest.Kind.DOWNLOAD, error = msg, url = task.url, format = task.spec.label(), log = log),
@@ -131,6 +195,7 @@ object DownloadRunner {
             notifyFinished(context, task, msg)
         } finally {
             dir.deleteRecursively()
+            infoFile.delete()
         }
     }
 
@@ -141,6 +206,17 @@ object DownloadRunner {
     private fun onProgress(
         id: String, progress: Float, eta: Long, line: String, t: Tracker, onChange: () -> Unit,
     ) {
+        val now0 = SystemClock.elapsedRealtime()
+        if (t.firstLine == 0L) t.firstLine = now0
+        if (t.downloadStart == 0L && (line.startsWith("[download]") || line.startsWith("[info]") && line.contains("Downloading", true) && line.contains("format", true))) t.downloadStart = now0
+        if (t.firstProgress == 0L && line.startsWith("[download]") && progress > 0f) {
+            t.firstProgress = now0
+            t.firstProgressWall = System.currentTimeMillis()
+        }
+        // koniec pobierania = pierwszy postprocessor (bez linii o miniaturze, ona bywa wcześniej)
+        if (t.downloadEnd == 0L && (t.firstProgress > 0 || t.clip) &&
+            postTags.keys.any { !it.startsWith("[info]") && line.startsWith(it) }
+        ) t.downloadEnd = now0
         if (line.isNotBlank()) {
             t.log.addLast(line.take(400))
             while (t.log.size > 60) t.log.removeFirst()
@@ -149,10 +225,17 @@ object DownloadRunner {
             t.index = it.groupValues[1].toIntOrNull() ?: 1
             t.count = it.groupValues[2].toIntOrNull() ?: 1
         }
-        val post = postTags.entries.firstOrNull { line.startsWith(it.key) }?.value?.let { L.s(it) }
+        val postTag = postTags.entries.firstOrNull { line.startsWith(it.key) }
+        // miniatura do osadzenia leci PRZED plikiem, więc to jeszcze nie przetwarzanie
+        // (inaczej "Pobieranie miniatury" wisiało do końca przy fragmentach)
+        val preThumb = postTag != null && postTag.key.startsWith("[info]") && !t.thumbOnly && t.downloadEnd == 0L
+        val post = postTag?.takeIf { !preThumb }?.value?.let { L.s(it) }
+        // fragment idzie bez procentów -> osobny napis i pasek bez wartości
+        val clipDownloading = t.clip && post == null && t.downloadEnd == 0L && line.startsWith("[download]") && progress <= 0f
         val now = System.currentTimeMillis()
         val status = when {
             post != null -> TaskStatus.PROCESSING
+            clipDownloading -> TaskStatus.PREPARING
             line.startsWith("[download]") && progress >= 0f -> TaskStatus.DOWNLOADING
             else -> t.lastStatus ?: TaskStatus.PREPARING
         }
@@ -180,7 +263,11 @@ object DownloadRunner {
                     speed = null,
                     playlistIndex = if (t.count > 1) "${t.index}/${t.count}" else null,
                 )
-                else -> it.copy(status = status, message = it.message ?: L.s(R.string.msg_analyzing))
+                else -> it.copy(
+                    status = status,
+                    message = if (clipDownloading) L.s(R.string.msg_clip_downloading)
+                    else it.message ?: L.s(R.string.msg_analyzing),
+                )
             }
         }
         onChange()
@@ -199,7 +286,7 @@ object DownloadRunner {
     private fun notifyFinished(context: Context, task: DownloadTask, error: String?) {
         val nm = context.getSystemService(NotificationManager::class.java)
         val n = NotificationCompat.Builder(context, SlayTubeApp.CHANNEL_DONE)
-            .setSmallIcon(R.drawable.ic_stat_download)
+            .setSmallIcon(R.drawable.ic_stat_app)
             .setColor(0xFFFF2E63.toInt())
             .setContentTitle(if (error == null) L.s(R.string.notif_done, task.spec.label()) else L.s(R.string.notif_failed))
             .setContentText(if (error == null) task.title else "${task.title}: $error")

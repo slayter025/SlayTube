@@ -13,13 +13,13 @@ android {
         applicationId = "com.slaytercitytv.slaytube"
         minSdk = 29
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.1"
+        versionCode = 5
+        versionName = "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // yt-dlp (Python) + ffmpeg to natywne binarki: jeden APK na architekturę
+    // osobny APK na każde ABI, bo python i ffmpeg są natywne
     splits {
         abi {
             isEnable = true
@@ -31,9 +31,8 @@ android {
 
     buildTypes {
         release {
-            // Optymalizacja R8 wyłączona: przy częściowej optymalizacji (packageScope) klasy Kotlina
-            // stawały się niedostępne dla reszty aplikacji i release wysypywał się przy starcie
-            // (IllegalAccessError w WorkManagerInitializer). Rozmiar APK i tak wyznacza silnik i Python.
+            // R8 wyłączone. Z optymalizacją release crashował na starcie (IllegalAccessError
+            // w WorkManagerInitializer przez packageScope). I tak większość rozmiaru to python + silnik.
             optimization {
                 enable = false
             }
@@ -48,7 +47,7 @@ android {
         compose = true
     }
     packaging {
-        // youtubedl-android uruchamia libpython.so / libffmpeg.so z katalogu natywnych bibliotek
+        // youtubedl-android odpala libpython.so / libffmpeg.so prosto z nativeLibraryDir
         jniLibs {
             useLegacyPackaging = true
         }

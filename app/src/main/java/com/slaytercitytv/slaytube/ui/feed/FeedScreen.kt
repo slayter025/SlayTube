@@ -74,7 +74,7 @@ fun FeedScreen(vm: MainViewModel) {
     var adding by remember { mutableStateOf(false) }
     var manage by remember { mutableStateOf<Subscription?>(null) }
 
-    // Po wyjściu z zakładki nowości są oznaczane jako obejrzane (kropki widać do końca wizyty)
+    // po wyjściu z zakładki oznaczam nowe jako obejrzane (kropki zostają do końca wizyty)
     DisposableEffect(Unit) { onDispose { SubscriptionStore.markAllSeen() } }
 
     LazyColumn(

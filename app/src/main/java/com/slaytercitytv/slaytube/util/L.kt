@@ -11,7 +11,7 @@ import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import java.util.Locale
 
-/** Język aplikacji: "" = systemowy, albo kod (pl, en, es). */
+/** "" = systemowy, albo pl / en / es */
 object LocaleHelper {
     const val PREFS = "slaytube_settings"
     const val KEY = "language"
@@ -35,8 +35,8 @@ object LocaleHelper {
     }
 }
 
-/** Teksty dla kodu spoza UI (serwis, silnik, komunikaty), zawsze w aktualnym języku aplikacji. */
-// Trzyma tylko applicationContext (żyje tyle co aplikacja), więc nie ma wycieku pamięci
+/** stringi dla kodu poza UI (serwis, silnik), zawsze w aktualnym języku apki */
+// tylko applicationContext, więc leaka nie ma
 @SuppressLint("StaticFieldLeak")
 object L {
     private lateinit var app: Context

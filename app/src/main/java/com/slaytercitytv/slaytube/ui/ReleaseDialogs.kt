@@ -70,7 +70,7 @@ import com.slaytercitytv.slaytube.util.ReportRequest
 import com.slaytercitytv.slaytube.util.Reports
 import kotlinx.coroutines.launch
 
-/** Okno z nową wersją aplikacji: lista zmian, pobieranie z postępem i instalacja. */
+/** Okno nowej wersji: changelog, pobieranie z postępem, instalacja */
 @Composable
 fun UpdateDialog(release: AppRelease, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -78,7 +78,7 @@ fun UpdateDialog(release: AppRelease, onDismiss: () -> Unit) {
     val state by AppUpdater.state.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(28.dp)
     Dialog(onDismissRequest = { if (state !is UpdateState.Downloading) onDismiss() }) {
-        // Kolor tekstu z motywu (bez tego Dialog używa czarnego, niewidocznego na ciemnym tle)
+        // kolor tekstu z motywu, bez tego Dialog daje czarny (niewidoczny na ciemnym)
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(
             Modifier
@@ -192,8 +192,8 @@ fun UpdateDialog(release: AppRelease, onDismiss: () -> Unit) {
 private val Brush3 = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Brand.Pink, Brand.Violet, Brand.Cyan))
 
 /**
- * Opis wydania może mieć sekcje językowe oznaczone flagą w nagłówku, np. "## 🇵🇱 ...", "## 🇬🇧 ...", "## 🇪🇸 ...".
- * Pokazujemy tylko sekcję w języku aplikacji (potem angielską, potem pierwszą). Opis bez flag pokazujemy w całości.
+ * Release notes mają sekcje z flagą w nagłówku ("## 🇵🇱 ...", "## 🇬🇧 ...", "## 🇪🇸 ...").
+ * Biorę sekcję w języku apki, potem EN, potem pierwszą. Bez flag pokazuję całość.
  */
 internal fun localizedNotes(md: String, lang: String): String {
     val flags = mapOf("🇵🇱" to "pl", "🇬🇧" to "en", "🇺🇸" to "en", "🇪🇸" to "es")
@@ -204,7 +204,7 @@ internal fun localizedNotes(md: String, lang: String): String {
         val code = if (t.startsWith("#")) flags.entries.firstOrNull { t.contains(it.key) }?.value else null
         when {
             code != null -> current = sections.getOrPut(code) { StringBuilder() }
-            t == "---" || t == "***" -> current = null // separator kończy sekcję językową
+            t == "---" || t == "***" -> current = null // --- kończy sekcję
             current != null -> current.appendLine(line)
         }
     }
@@ -213,7 +213,7 @@ internal fun localizedNotes(md: String, lang: String): String {
     return pick.toString().trim()
 }
 
-/** Lista zmian z GitHuba jest w Markdown; pokazujemy ją jako zwykły tekst. */
+/** changelog z GitHuba to markdown, pokazuję jako zwykły tekst */
 private fun cleanMarkdown(md: String): String = md.lines().joinToString("\n") { line ->
     line.trimEnd()
         .replace(Regex("^#{1,6}\\s*"), "")
@@ -224,7 +224,7 @@ private fun cleanMarkdown(md: String): String = md.lines().joinToString("\n") { 
         .replace(Regex("\\[([^]]+)]\\([^)]*\\)"), "$1")
 }.trim()
 
-/** Pytanie po awarii aplikacji przy kolejnym uruchomieniu. */
+/** pytanie po crashu przy następnym starcie */
 @Composable
 fun CrashPromptDialog(onReport: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
@@ -237,20 +237,20 @@ fun CrashPromptDialog(onReport: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-/** Okno zgłoszenia problemu: opis, podgląd danych technicznych i wysyłka mailem. */
+/** Zgłoszenie problemu: opis, dane techniczne, wysyłka mailem */
 @Composable
 fun ReportDialog(request: ReportRequest, onDismiss: () -> Unit, onToast: (String) -> Unit) {
     val context = LocalContext.current
     var description by remember { mutableStateOf(request.description) }
-    // Każde zamknięcie okna zapisuje raport błędu razem z opisem, żeby można było wrócić do niego z Ustawień
+    // każde zamknięcie zapisuje raport z opisem, żeby dało się wrócić z Ustawień
     val close = {
         if (request.kind != ReportRequest.Kind.GENERAL) {
             val last = LastReport.load(context)
             val same = last != null && last.kind == request.kind && last.error == request.error && last.url == request.url
             when {
-                // ten sam błąd: dopisz opis, zachowaj czas i pełny log zapisany przy błędzie
+                // ten sam błąd: dopisz opis, zostaw czas i pełny log
                 same -> LastReport.save(context, last.copy(description = description))
-                // starszy błąd otwarty z listy pobrań nie nadpisuje nowszego
+                // stary błąd z listy pobrań nie nadpisuje nowszego
                 (last?.time ?: 0L) <= request.time -> LastReport.save(context, request.copy(description = description))
             }
         }
@@ -264,7 +264,7 @@ fun ReportDialog(request: ReportRequest, onDismiss: () -> Unit, onToast: (String
     val shape = RoundedCornerShape(28.dp)
 
     Dialog(onDismissRequest = close) {
-        // Kolor tekstu z motywu (bez tego Dialog używa czarnego, niewidocznego na ciemnym tle)
+        // kolor tekstu z motywu, bez tego Dialog daje czarny (niewidoczny na ciemnym)
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(
             Modifier

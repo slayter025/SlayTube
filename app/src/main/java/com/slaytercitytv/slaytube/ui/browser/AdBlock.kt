@@ -5,9 +5,9 @@ import android.webkit.WebResourceResponse
 import java.io.ByteArrayInputStream
 
 /**
- * Blokowanie reklam w przeglądarce YouTube, na dwóch poziomach:
- * 1) zapytania do serwerów reklamowych są odcinane, zanim wyjdą z telefonu,
- * 2) skrypt na stronie pomija reklamy w odtwarzaczu i ukrywa banery.
+ * Adblock w przeglądarce, dwa poziomy:
+ * 1) zapytania do serwerów reklam ucinane zanim wyjdą z telefonu
+ * 2) skrypt na stronie skipuje reklamy w playerze i chowa banery
  */
 object AdBlock {
     private val blockedHosts = listOf(
@@ -46,10 +46,7 @@ object AdBlock {
     fun emptyResponse(): WebResourceResponse =
         WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
 
-    /**
-     * Skrypt uruchamiany przed kodem YouTube: usuwa reklamy z danych odtwarzacza
-     * (adPlacements, playerAds, adSlots), więc odtwarzacz w ogóle nie wie, że miał je pokazać.
-     */
+    /** odpalany przed kodem YT, wycina reklamy z danych playera (adPlacements, playerAds, adSlots) */
     val earlyScript: String = """
         (function() {
           if (window.__slayEarly) return;
@@ -143,7 +140,7 @@ object AdBlock {
         })();
     """.trimIndent()
 
-    /** Skrypt wstrzykiwany na stronę: pomija reklamy wideo i chowa elementy reklamowe. */
+    /** wstrzykiwany na stronę: skip reklam wideo + chowanie elementów */
     val script: String = """
         (function() {
           if (window.__slayAdBlock) return;

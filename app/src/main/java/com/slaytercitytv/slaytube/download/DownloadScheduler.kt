@@ -21,10 +21,7 @@ import com.slaytercitytv.slaytube.util.L
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
-/**
- * Pobieranie zaplanowane: zadania czekają (status SCHEDULED), aż spełnione będą warunki
- * z ustawień: Wi-Fi, ładowanie, pora nocna. Uruchamia je WorkManager.
- */
+/** Zaplanowane pobierania (SCHEDULED). Czekają na warunki z ustawień: wifi, ładowanie, noc. Odpala WorkManager. */
 object DownloadScheduler {
     private const val WORK_NAME = "scheduled_downloads"
     const val NIGHT_START = 1
@@ -69,7 +66,7 @@ object DownloadScheduler {
         return start.timeInMillis - now.timeInMillis
     }
 
-    /** Ustawia (lub odświeża) zadanie w tle z aktualnymi warunkami. */
+    /** ustawia albo odświeża workera z aktualnymi warunkami */
     fun enqueueWork(context: Context) {
         if (DownloadStore.tasks.value.none { it.status == TaskStatus.SCHEDULED }) {
             WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
@@ -88,7 +85,7 @@ object DownloadScheduler {
         WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, req)
     }
 
-    /** "Pobierz teraz" dla zaplanowanego zadania. */
+    /** "Pobierz teraz" dla zaplanowanego */
     fun startNow(context: Context, id: String) {
         DownloadStore.update(id, persist = true) { it.copy(status = TaskStatus.QUEUED, message = null) }
         DownloadService.start(context, id)
@@ -104,7 +101,7 @@ class ScheduledDownloadWorker(context: Context, params: WorkerParameters) : Coro
             DownloadScheduler.enqueueWork(applicationContext)
             return Result.success()
         }
-        // Długie pobieranie: próbujemy działać jako usługa pierwszoplanowa (wymaga zgody na pracę w tle)
+        // długie pobieranie, próbuję jako foreground (potrzebna zgoda na pracę w tle)
         runCatching { setForeground(foregroundInfo()) }
         val ids = DownloadStore.tasks.value.filter { it.status == TaskStatus.SCHEDULED }.map { it.id }
         for (id in ids) {
@@ -115,7 +112,7 @@ class ScheduledDownloadWorker(context: Context, params: WorkerParameters) : Coro
                 runCatching { setForegroundAsync(foregroundInfo()) }
             }
         }
-        // Zadania, które nie zdążyły (zatrzymanie, koniec nocy), wracają do kolejki zaplanowanych
+        // czego nie zdążył (stop, koniec nocy) wraca do zaplanowanych
         DownloadStore.tasks.value.filter { it.status == TaskStatus.QUEUED && it.id in ids }.forEach { t ->
             DownloadStore.update(t.id, persist = true) { it.copy(status = TaskStatus.SCHEDULED) }
         }

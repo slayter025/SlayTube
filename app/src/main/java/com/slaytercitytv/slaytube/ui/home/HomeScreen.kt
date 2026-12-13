@@ -2,6 +2,14 @@
 
 package com.slaytercitytv.slaytube.ui.home
 
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.Cloud
+import com.slaytercitytv.slaytube.engine.EngineHost
+import com.slaytercitytv.slaytube.sites.Sites
 import android.content.ClipboardManager
 import kotlin.time.Duration.Companion.milliseconds
 import android.content.Context
@@ -101,7 +109,7 @@ private fun readClipboardUrl(context: Context): String? {
         val clip = cm.primaryClip ?: return null
         if (clip.itemCount == 0) return null
         val text = clip.getItemAt(0).coerceToText(context)?.toString() ?: return null
-        Links.extract(text)?.takeIf { it.contains("youtu", ignoreCase = true) }
+        Links.extract(text)
     } catch (e: Exception) {
         null
     }
@@ -117,8 +125,14 @@ fun HomeScreen(vm: MainViewModel) {
 
     LifecycleResumeEffect(Unit) {
         val job = scope.launch {
-            delay(400.milliseconds) // schowek jest dostępny dopiero po uzyskaniu fokusu okna
-            clipUrl = readClipboardUrl(context)
+            delay(400.milliseconds) // schowek dopiero jak okno ma focus
+            val url = readClipboardUrl(context)
+            // YT od razu, inne linki tylko jak silnik zna tę stronę (żeby nie łapać byle jakich linków)
+            clipUrl = when {
+                url == null -> null
+                Sites.isYouTube(url) -> url
+                else -> url.takeIf { EngineHost.match(it) != null }
+            }
         }
         onPauseOrDispose { job.cancel() }
     }
@@ -198,7 +212,7 @@ private fun Header(onMenu: (() -> Unit)?) {
         }
         AppLogo(size = 40.dp)
         Spacer(Modifier.width(12.dp))
-        // Nazwa dopasowuje rozmiar do wolnego miejsca, zawsze w jednej linii
+        // nazwa dopasowuje rozmiar do miejsca, zawsze jedna linia
         androidx.compose.foundation.text.BasicText(
             "SlayTube",
             style = MaterialTheme.typography.headlineMedium.gradient(),
@@ -239,6 +253,11 @@ private fun SearchField(vm: MainViewModel) {
     val focus = LocalFocusManager.current
     val context = LocalContext.current
     val isUrl = Links.looksLikeUrl(vm.query)
+    val settings by Settings.state.collectAsStateWithLifecycle()
+    val src = settings.searchSource
+    val sc = src == "soundcloud"
+    val srcIcon = if (sc) Icons.Rounded.Cloud else Icons.Rounded.SmartDisplay
+    var sourceMenu by remember { mutableStateOf(false) }
     val submit = {
         keyboard?.hide()
         focus.clearFocus()
@@ -248,9 +267,51 @@ private fun SearchField(vm: MainViewModel) {
         value = vm.query,
         onValueChange = { vm.query = it },
         modifier = Modifier.fillMaxWidth(),
-        placeholder = { Text(L.s(R.string.search_hint)) },
+        placeholder = {
+            Text(
+                L.s(if (sc) R.string.search_hint_sc else R.string.search_hint),
+                maxLines = 1,
+            )
+        },
         leadingIcon = {
-            Icon(if (isUrl) Icons.Rounded.Link else Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.primary)
+            if (isUrl) {
+                Icon(Icons.Rounded.Link, null, tint = MaterialTheme.colorScheme.primary)
+            } else {
+                // gdzie szukać: ikona mówi skąd, strzałka że da się zmienić
+                Box {
+                    Row(
+                        Modifier
+                            .padding(start = 6.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { sourceMenu = true }
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            srcIcon,
+                            L.s(R.string.cd_search_source),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Icon(Icons.Rounded.ArrowDropDown, null, modifier = Modifier.size(18.dp))
+                    }
+                    DropdownMenu(expanded = sourceMenu, onDismissRequest = { sourceMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(L.s(R.string.search_in_youtube)) },
+                            leadingIcon = { Icon(Icons.Rounded.SmartDisplay, null) },
+                            trailingIcon = { if (!sc) Icon(Icons.Rounded.Check, null) },
+                            onClick = { sourceMenu = false; vm.setSearchSource("youtube") },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(L.s(R.string.search_in_soundcloud)) },
+                            leadingIcon = { Icon(Icons.Rounded.Cloud, null) },
+                            trailingIcon = { if (sc) Icon(Icons.Rounded.Check, null) },
+                            onClick = { sourceMenu = false; vm.setSearchSource("soundcloud") },
+                        )
+
+                    }
+                }
+            }
         },
         trailingIcon = {
             if (vm.query.isNotEmpty()) {
@@ -305,7 +366,10 @@ private fun ClipboardCard(url: String, onOpen: () -> Unit, onDismiss: () -> Unit
             GradientIcon(Icons.Rounded.ContentPaste, size = 38.dp, brush = Brand.cool)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(L.s(R.string.clip_title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    L.s(R.string.clip_title) + (Sites.label(url)?.let { " • $it" } ?: ""),
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 Text(
                     url, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
@@ -402,6 +466,7 @@ private fun HistoryRow(history: List<String>, onPick: (String) -> Unit, onClear:
 
 @Composable
 private fun Hero(onBrowser: () -> Unit) {
+    var showSites by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -431,9 +496,14 @@ private fun Hero(onBrowser: () -> Unit) {
             Feature(Icons.Rounded.VideoLibrary, L.s(R.string.feat_playlists), L.s(R.string.feat_playlists_sub), Modifier.weight(1f))
             Feature(Icons.Rounded.AutoAwesome, L.s(R.string.feat_noads), L.s(R.string.feat_noads_sub), Modifier.weight(1f))
         }
-        Spacer(Modifier.height(16.dp))
-        TextButton(onClick = onBrowser) { Text(L.s(R.string.open_browser)) }
+        Spacer(Modifier.height(12.dp))
+        // jak się nie mieszczą obok siebie, drugi przycisk spada niżej
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = onBrowser) { Text(L.s(R.string.open_browser), maxLines = 1) }
+            TextButton(onClick = { showSites = true }) { Text(L.s(R.string.sites_button), maxLines = 1) }
+        }
     }
+    if (showSites) SitesDialog(onDismiss = { showSites = false })
 }
 
 @Composable

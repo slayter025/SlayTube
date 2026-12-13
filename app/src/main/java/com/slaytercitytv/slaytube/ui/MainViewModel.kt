@@ -1,6 +1,7 @@
 package com.slaytercitytv.slaytube.ui
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,16 +39,29 @@ data class SheetState(
     val loading: Boolean = true,
     val error: String? = null,
     val streaming: Boolean = false,
+    /** pokazany szybki podgląd, pełna analiza jeszcze leci (mogą dojść jakości) */
+    val refining: Boolean = false,
+    /** czasy analizy, tylko w debug */
+    val timing: String? = null,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
-    // Nawigacja
+    // nawigacja
     var tab by mutableIntStateOf(0)
+    /** co otworzyć w ustawieniach: "accounts" / "proxy" */
+    var settingsRequest by mutableStateOf<String?>(null)
+
+    /** z błędu w panelu prosto do logowania albo proxy */
+    fun openNetworkSettings(what: String) {
+        closeSheet()
+        settingsRequest = what
+        tab = com.slaytercitytv.slaytube.ui.MainActivity.TAB_SETTINGS
+    }
     var libraryTab by mutableIntStateOf(0)
-    /** Otwarte okno zgłoszenia problemu. */
+    /** otwarte okno zgłoszenia */
     var report by mutableStateOf<com.slaytercitytv.slaytube.util.ReportRequest?>(null)
-    /** Otwiera menu boczne (ustawiane przez AppRoot, gdy wybrano menu boczne). */
+    /** otwiera menu boczne, ustawia to AppRoot */
     var openDrawer by mutableStateOf<(() -> Unit)?>(null)
     var feedRefreshing by mutableStateOf(false)
         private set
@@ -55,7 +69,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var browserRequest by mutableStateOf<String?>(null)
 
-    // Wyszukiwanie
+    // wyszukiwanie
     var query by mutableStateOf("")
     var results by mutableStateOf<List<SearchItem>>(emptyList())
         private set
@@ -67,7 +81,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private var searchJob: Job? = null
 
-    // Arkusz pobierania
+    // panel pobierania
     var sheet by mutableStateOf<SheetState?>(null)
         private set
     private var infoJob: Job? = null
@@ -94,7 +108,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             searchError = null
             lastQuery = text
             try {
-                results = YtDlp.search(text)
+                results = YtDlp.search(text, Settings.current.searchSource)
                 if (results.isEmpty()) searchError = L.s(R.string.no_results, text)
             } catch (e: CancellationException) {
                 throw e
@@ -104,6 +118,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 searching = false
             }
         }
+    }
+
+    /** zmiana źródła wyszukiwania, ostatnie wyszukiwanie leci od razu w nowym miejscu */
+    fun setSearchSource(source: String) {
+        if (source == Settings.current.searchSource) return
+        Settings.update { it.copy(searchSource = source) }
+        lastQuery?.let { search(it) }
     }
 
     fun clearSearch() {
@@ -124,15 +145,51 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadInfo() {
         val s = sheet ?: return
         infoJob?.cancel()
-        sheet = s.copy(loading = true, error = null)
+        sheet = s.copy(loading = true, error = null, refining = false, timing = null)
+        val url = s.url
+        fun current() = sheet?.takeIf { it.url == url }
         infoJob = viewModelScope.launch {
+            // 1. z cache -> od razu
+            YtDlp.cachedInfo(url)?.let { cached ->
+                current()?.let { sheet = it.copy(info = cached, loading = false, timing = "pamięć") }
+                return@launch
+            }
+            val t0 = SystemClock.elapsedRealtime()
+            fun secs() = "%.1f s".format((SystemClock.elapsedRealtime() - t0) / 1000.0)
+            var quickTime: String? = null
+            // 2. szybki podgląd w workerze i równolegle pełna analiza w osobnym procesie
+            val quick = Settings.current.fastAnalysis && YtDlp.supportsQuick(url)
+            val quickJob = if (quick) launch {
+                val q = try {
+                    YtDlp.quickInfo(url)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    android.util.Log.w("SlayEngine", "quick preview skipped: ${e.message?.takeLast(200)}")
+                    return@launch
+                }
+                val cur = current() ?: return@launch
+                if (cur.loading) {
+                    quickTime = secs()
+                    sheet = cur.copy(info = q, loading = false, refining = true, timing = "podgląd $quickTime")
+                }
+            } else null
             try {
-                val info = YtDlp.fetchInfo(s.url)
-                if (sheet?.url == s.url) sheet = sheet?.copy(info = info, loading = false)
+                val info = YtDlp.fetchInfo(url, useWorker = !quick)
+                quickJob?.cancel()
+                current()?.let {
+                    val t = listOfNotNull(quickTime?.let { q -> "podgląd $q" }, "pełna ${secs()}").joinToString(" · ")
+                    sheet = it.copy(info = info, loading = false, refining = false, error = null, timing = t)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                if (sheet?.url == s.url) sheet = sheet?.copy(loading = false, error = cleanError(e))
+                quickJob?.cancel()
+                current()?.let {
+                    // podgląd już jest, więc zostawiam go zamiast pokazywać błąd
+                    sheet = if (it.info != null) it.copy(loading = false, refining = false)
+                    else it.copy(loading = false, refining = false, error = cleanError(e, url))
+                }
             }
         }
     }
@@ -184,7 +241,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    /** Odtwarzanie online bez pobierania. */
+    /** oglądanie online bez pobierania */
     fun stream() {
         val s = sheet ?: return
         if (s.streaming) return
@@ -211,7 +268,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Dodaje kanał do obserwowanych (adres kanału lub dowolnego filmu z niego). */
+    /** dodaje kanał (link do kanału albo filmu) */
     fun subscribe(url: String, onDone: (() -> Unit)? = null) {
         if (subscribing) return
         subscribing = true

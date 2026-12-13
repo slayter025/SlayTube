@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
@@ -93,6 +94,13 @@ import com.slaytercitytv.slaytube.util.Fmt
 import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.Ringtones
 
+// zakładki biblioteki (0 = Pobrane, MainActivity.LIBRARY_DOWNLOADS)
+private const val TAB_VIDEOS = 1
+private const val TAB_TRACKS = 2
+private const val TAB_ARTISTS = 3
+private const val TAB_ALBUMS = 4
+private const val TAB_PLAYLISTS = 5
+
 private data class Detail(val title: String, val subtitle: String?, val tracks: List<Track>, val playlistId: String? = null)
 
 @Composable
@@ -101,7 +109,9 @@ fun LibraryScreen(vm: MainViewModel) {
     val tasks by DownloadStore.tasks.collectAsStateWithLifecycle()
     val playlists by PlaylistStore.playlists.collectAsStateWithLifecycle()
     val tracks = remember(tasks) { Library.tracks(tasks) }
-    val byId = remember(tracks) { tracks.associateBy { it.id } }
+    val videos = remember(tasks) { Library.videos(tasks) }
+    // playlisty trzymają i muzykę, i filmy
+    val byId = remember(tracks, videos) { (tracks + videos).associateBy { it.id } }
     var detailKey by remember { mutableStateOf<Pair<Int, String>?>(null) }
     var addTo by remember { mutableStateOf<List<Track>?>(null) }
     var deleteTrack by remember { mutableStateOf<Track?>(null) }
@@ -109,14 +119,14 @@ fun LibraryScreen(vm: MainViewModel) {
     var renamePlaylist by remember { mutableStateOf<Playlist?>(null) }
     var deletePlaylist by remember { mutableStateOf<Playlist?>(null) }
 
-    // Szczegóły liczone na bieżąco, żeby po zmianach (usunięcie, dodanie do playlisty) lista się odświeżała
+    // liczone na bieżąco, żeby lista łapała zmiany (usunięcie, dodanie do playlisty)
     val detail: Detail? = detailKey?.let { (type, key) ->
         when (type) {
             1 -> Library.artists(tracks).firstOrNull { it.name == key }?.let { Detail(it.name, L.q(R.plurals.tracks, it.tracks.size), it.tracks) }
             2 -> Library.albums(tracks).firstOrNull { it.name == key }?.let { Detail(it.name, it.artist, it.tracks) }
             3 -> playlists.firstOrNull { it.id == key }?.let { p ->
                 val list = p.trackIds.mapNotNull { byId[it] }
-                Detail(p.name, L.q(R.plurals.tracks, list.size), list, p.id)
+                Detail(p.name, L.q(R.plurals.media_items, list.size), list, p.id)
             }
             else -> null
         }
@@ -135,15 +145,15 @@ fun LibraryScreen(vm: MainViewModel) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
                 Text(L.s(R.string.library_title), style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    L.q(R.plurals.tracks, tracks.size) + " • " + L.q(R.plurals.playlists, playlists.size),
+                    listOf(L.q(R.plurals.tracks, tracks.size), L.q(R.plurals.videos, videos.size), L.q(R.plurals.playlists, playlists.size)).joinToString(" • "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
             }
             val labels = listOf(
-                L.s(R.string.lib_downloads), L.s(R.string.lib_tracks), L.s(R.string.lib_artists),
-                L.s(R.string.lib_albums), L.s(R.string.lib_playlists),
+                L.s(R.string.lib_downloads), L.s(R.string.lib_videos), L.s(R.string.lib_tracks),
+                L.s(R.string.lib_artists), L.s(R.string.lib_albums), L.s(R.string.lib_playlists),
             )
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -163,16 +173,19 @@ fun LibraryScreen(vm: MainViewModel) {
                     onRemoveFromPlaylist = detail.playlistId?.let { id -> { t: Track -> PlaylistStore.remove(id, t.id) } },
                 )
                 vm.libraryTab == MainActivity.LIBRARY_DOWNLOADS -> DownloadsScreen(vm)
-                tracks.isEmpty() && vm.libraryTab != 4 -> EmptyLibrary { vm.tab = MainActivity.TAB_HOME }
-                vm.libraryTab == 1 -> TrackList(tracks, actions, header = { PlayButtons(tracks) })
-                vm.libraryTab == 2 -> GroupList(
+                vm.libraryTab == TAB_VIDEOS && videos.isEmpty() ->
+                    EmptyLibrary(video = true) { vm.tab = MainActivity.TAB_HOME }
+                vm.libraryTab == TAB_VIDEOS -> TrackList(videos, actions, header = { PlayButtons(videos) })
+                tracks.isEmpty() && vm.libraryTab != TAB_PLAYLISTS -> EmptyLibrary { vm.tab = MainActivity.TAB_HOME }
+                vm.libraryTab == TAB_TRACKS -> TrackList(tracks, actions, header = { PlayButtons(tracks) })
+                vm.libraryTab == TAB_ARTISTS -> GroupList(
                     items = Library.artists(tracks).map { Triple(it.name, L.q(R.plurals.tracks, it.tracks.size), it.tracks.firstOrNull { t -> t.thumbnail != null }?.thumbnail) },
                     icon = Icons.Rounded.Person,
                     round = true,
                     onClick = { detailKey = 1 to it },
                 )
-                vm.libraryTab == 3 -> AlbumGrid(Library.albums(tracks).map { Triple(it.name, it.artist, it.thumbnail) }) { detailKey = 2 to it }
-                vm.libraryTab == 4 -> PlaylistList(
+                vm.libraryTab == TAB_ALBUMS -> AlbumGrid(Library.albums(tracks).map { Triple(it.name, it.artist, it.thumbnail) }) { detailKey = 2 to it }
+                vm.libraryTab == TAB_PLAYLISTS -> PlaylistList(
                     playlists = playlists,
                     byId = byId,
                     onOpen = { detailKey = 3 to it.id },
@@ -355,7 +368,19 @@ private fun TrackRow(t: Track, actions: TrackActions, onRemoveFromPlaylist: ((Tr
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box {
-            if (t.thumbnail != null) {
+            if (t.isVideo) {
+                if (t.thumbnail != null) {
+                    Thumbnail(t.thumbnail, Modifier.size(width = 92.dp, height = 52.dp), corner = 10.dp)
+                } else {
+                    Box(
+                        Modifier
+                            .size(width = 92.dp, height = 52.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Brand.gradient),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.Movie, null) }
+                }
+            } else if (t.thumbnail != null) {
                 Thumbnail(t.thumbnail, Modifier.size(52.dp), corner = 12.dp)
             } else {
                 GradientIcon(Icons.Rounded.MusicNote, size = 52.dp)
@@ -380,10 +405,12 @@ private fun TrackRow(t: Track, actions: TrackActions, onRemoveFromPlaylist: ((Tr
                 if (onRemoveFromPlaylist != null) {
                     MenuItem(L.s(R.string.remove_from_playlist), Icons.Rounded.RemoveCircleOutline) { menu = false; onRemoveFromPlaylist(t) }
                 }
-                HorizontalDivider()
-                MenuItem(L.s(R.string.set_ringtone), Icons.Rounded.RingVolume) { menu = false; actions.onRingtone(t, Ringtones.RINGTONE) }
-                MenuItem(L.s(R.string.set_alarm), Icons.Rounded.Alarm) { menu = false; actions.onRingtone(t, Ringtones.ALARM) }
-                MenuItem(L.s(R.string.set_notification), Icons.Rounded.Notifications) { menu = false; actions.onRingtone(t, Ringtones.NOTIFICATION) }
+                if (!t.isVideo) {
+                    HorizontalDivider()
+                    MenuItem(L.s(R.string.set_ringtone), Icons.Rounded.RingVolume) { menu = false; actions.onRingtone(t, Ringtones.RINGTONE) }
+                    MenuItem(L.s(R.string.set_alarm), Icons.Rounded.Alarm) { menu = false; actions.onRingtone(t, Ringtones.ALARM) }
+                    MenuItem(L.s(R.string.set_notification), Icons.Rounded.Notifications) { menu = false; actions.onRingtone(t, Ringtones.NOTIFICATION) }
+                }
                 HorizontalDivider()
                 MenuItem(L.s(R.string.share), Icons.Rounded.Share) { menu = false; actions.onShare(t) }
                 MenuItem(L.s(R.string.delete_file), Icons.Rounded.Delete) { menu = false; actions.onDelete(t) }
@@ -528,7 +555,7 @@ private fun PlaylistList(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(L.q(R.plurals.tracks, count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(L.q(R.plurals.media_items, count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, L.s(R.string.cd_more)) }
@@ -564,7 +591,7 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
 }
 
 @Composable
-private fun EmptyLibrary(onExplore: () -> Unit) {
+private fun EmptyLibrary(video: Boolean = false, onExplore: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -572,12 +599,12 @@ private fun EmptyLibrary(onExplore: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        GradientIcon(Icons.Rounded.LibraryMusic, size = 72.dp)
+        GradientIcon(if (video) Icons.Rounded.Movie else Icons.Rounded.LibraryMusic, size = 72.dp)
         Spacer(Modifier.height(16.dp))
-        Text(L.s(R.string.library_empty), style = MaterialTheme.typography.titleMedium)
+        Text(L.s(if (video) R.string.videos_empty else R.string.library_empty), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
         Text(
-            L.s(R.string.library_empty_sub),
+            L.s(if (video) R.string.videos_empty_sub else R.string.library_empty_sub),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -174,7 +174,7 @@ fun AppRoot(vm: MainViewModel) {
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Przeglądarka zostaje w pamięci, żeby nie tracić strony przy zmianie zakładek
+            // przeglądarka zostaje w pamięci, inaczej gubi stronę przy zmianie zakładki
             if (browserOpened) {
                 BrowserScreen(vm = vm, visible = vm.tab == 1)
             }
@@ -203,7 +203,7 @@ fun AppRoot(vm: MainViewModel) {
                 }
             }
         }
-            // Pasek przy lewej krawędzi: przeciągnięcie w prawo otwiera menu (też nad przeglądarką)
+            // pasek przy lewej krawędzi, swipe w prawo otwiera menu (też nad WebView)
         if (drawerMode) {
             Box(
                 Modifier
@@ -265,10 +265,11 @@ fun AppRoot(vm: MainViewModel) {
             onStream = vm::stream,
             subscribed = state.info?.channelUrl?.let { u -> subs.any { it.url.trimEnd('/') == u.trimEnd('/') } } == true,
             onSubscribe = state.info?.channelUrl?.let { url -> { vm.subscribe(url) } },
+            onOpenSettings = vm::openNetworkSettings,
         )
     }
 
-    // Aktualizacje aplikacji (raz na dobę) i zgłoszenie po ostatniej awarii
+    // update apki (raz na dobę) + zgłoszenie po ostatnim crashu
     val updatePrompt by AppUpdater.prompt.collectAsStateWithLifecycle()
     var crashLog by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {

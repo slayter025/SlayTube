@@ -43,10 +43,7 @@ import com.slaytercitytv.slaytube.util.L
 
 private data class OssLib(val name: String, val author: String, val license: String, val url: String, val usage: Int? = null)
 
-/**
- * Komponenty open source zawarte w aplikacji. To jedyne miejsce w aplikacji, gdzie silnik
- * i moduł multimediów występują pod prawdziwymi nazwami: wymagają tego ich licencje.
- */
+/** Komponenty open source. Jedyne miejsce, gdzie silnik i ffmpeg są z nazwy, bo tego chcą ich licencje. */
 private val LIBS = listOf(
     OssLib("SlayTube", "Slayter Labs", "GPL-3.0", AppConfig.GITHUB_URL, R.string.oss_use_app),
     OssLib("yt-dlp", "yt-dlp contributors", "Unlicense", "https://github.com/yt-dlp/yt-dlp", R.string.oss_use_engine),

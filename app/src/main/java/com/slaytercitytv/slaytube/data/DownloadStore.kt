@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import java.io.File
 
-/** Lista zadań pobierania: stan na żywo + historia zapisywana w JSON. */
+/** Zadania pobierania: stan na żywo + historia w JSON */
 object DownloadStore {
     private lateinit var file: File
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -30,7 +30,7 @@ object DownloadStore {
             val arr = JSONArray(file.readText())
             List(arr.length()) { DownloadTask.fromJson(arr.getJSONObject(it)) }
         }.getOrDefault(emptyList())
-        // Zadania przerwane przez zamknięcie procesu
+        // zadania ubite razem z procesem
         _tasks.value = loaded.map {
             if (it.status.isActive) it.copy(status = TaskStatus.FAILED, message = L.s(R.string.interrupted)) else it
         }
@@ -49,7 +49,7 @@ object DownloadStore {
         listener?.invoke(persist)
     }
 
-    /** Powiadamia widżety o zmianach (ustawiane w aplikacji). */
+    /** widżety podpinają się tutaj */
     @Volatile var listener: ((important: Boolean) -> Unit)? = null
 
     fun remove(id: String) {

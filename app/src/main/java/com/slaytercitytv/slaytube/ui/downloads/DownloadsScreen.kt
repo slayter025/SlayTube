@@ -1,5 +1,6 @@
 package com.slaytercitytv.slaytube.ui.downloads
 
+import com.slaytercitytv.slaytube.sites.Sites
 import android.content.ActivityNotFoundException
 import com.slaytercitytv.slaytube.data.effectiveDuration
 import androidx.compose.material.icons.rounded.ContentCut
@@ -378,7 +379,8 @@ private fun DoneCard(
                     Fmt.bytes(t.totalBytes),
                 ).joinToString(" • ")
                 Text(meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                t.uploader?.let {
+                // autor + źródło (dla YT samo źródło pomijam)
+                listOfNotNull(t.uploader, Sites.badge(t.url)).joinToString(" • ").ifEmpty { null }?.let {
                     Text(
                         it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -482,7 +484,7 @@ private fun share(context: Context, t: DownloadTask) {
     context.startActivity(Intent.createChooser(i, L.s(R.string.share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-/** Znaczek nożyczek: plik jest wyciętym fragmentem. */
+/** nożyczki = wycięty fragment */
 @Composable
 fun ClipBadge(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 24.dp) {
     Box(

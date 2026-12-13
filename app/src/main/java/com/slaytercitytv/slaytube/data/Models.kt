@@ -6,7 +6,7 @@ import com.slaytercitytv.slaytube.util.L
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Wynik wyszukiwania (ytsearch, --flat-playlist). */
+/** wynik z ytsearch (--flat-playlist) */
 data class SearchItem(
     val id: String,
     val url: String,
@@ -17,7 +17,7 @@ data class SearchItem(
     val thumbnail: String?,
 )
 
-/** Informacje o filmie / playliście zwrócone przez `yt-dlp -J`. */
+/** to co zwraca `yt-dlp -J` (film albo playlista) */
 data class MediaInfo(
     val id: String,
     val url: String,
@@ -39,6 +39,8 @@ data class MediaInfo(
     val album: String? = null,
     val channelUrl: String? = null,
     val channelName: String? = null,
+    /** false = samo audio (np. SoundCloud), wtedy nie ma sensu pokazywać zakładki Wideo */
+    val hasVideo: Boolean = true,
 )
 
 enum class DownloadKind { VIDEO, AUDIO, THUMBNAIL }
@@ -192,6 +194,6 @@ data class DownloadTask(
     }
 }
 
-/** Faktyczna długość pobranego pliku: przy wyciętym fragmencie długość fragmentu, nie całego filmu. */
+/** długość pliku, przy fragmencie tylko fragmentu */
 val DownloadTask.effectiveDuration: Long?
     get() = if (spec.hasClip) spec.clipEnd - spec.clipStart else duration

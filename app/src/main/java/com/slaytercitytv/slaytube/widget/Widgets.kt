@@ -62,9 +62,9 @@ import com.slaytercitytv.slaytube.util.Fmt
 import com.slaytercitytv.slaytube.util.L
 import java.util.Calendar
 
-// ------------------------------------------------------------------ wspólne
+// --- wspólne ---
 
-/** Stały kolor (widżety mają własny, ciemny wygląd niezależny od motywu). */
+/** stały kolor, widżety mają swój ciemny wygląd */
 private fun fixedColor(c: Color): ColorProvider = androidx.glance.color.ColorProvider(day = c, night = c)
 
 private val BG = fixedColor(Color(0xFF14141C))
@@ -114,7 +114,7 @@ private fun RoundButton(icon: Int, size: Int, primary: Boolean, onClick: android
     }
 }
 
-// ------------------------------------------------------------------ 1. Mini odtwarzacz
+// --- 1. mini player ---
 
 class PlayerWidget : GlanceAppWidget() {
     companion object {
@@ -231,7 +231,7 @@ class PlayerWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = PlayerWidget()
 }
 
-// ------------------------------------------------------------------ 2. Szybkie pobieranie
+// --- 2. szybkie pobieranie ---
 
 class QuickDownloadWidget : GlanceAppWidget() {
     companion object {
@@ -286,7 +286,7 @@ class QuickDownloadWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = QuickDownloadWidget()
 }
 
-// ------------------------------------------------------------------ 3. Postęp pobierania
+// --- 3. postęp pobierania ---
 
 class ProgressWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
@@ -333,7 +333,7 @@ class ProgressWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = ProgressWidget()
 }
 
-// ------------------------------------------------------------------ 4. Ostatnio pobrane
+// --- 4. ostatnio pobrane ---
 
 class RecentWidget : GlanceAppWidget() {
     companion object {
@@ -412,7 +412,7 @@ class RecentWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = RecentWidget()
 }
 
-// ------------------------------------------------------------------ 5. Nowe z subskrypcji
+// --- 5. nowe z subskrypcji ---
 
 class FeedWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
@@ -462,7 +462,7 @@ class FeedWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = FeedWidget()
 }
 
-// ------------------------------------------------------------------ 6. Statystyki
+// --- 6. statystyki ---
 
 class StatsWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
@@ -509,7 +509,7 @@ class StatsWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = StatsWidget()
 }
 
-/** Ten sam widżet szybkiego pobierania, ale od razu w rozmiarze 1x1 (sama ikona). */
+/** szybkie pobieranie od razu jako 1x1 (sama ikona) */
 class QuickDownloadIconWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = QuickDownloadWidget()
 }

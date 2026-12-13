@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** Wyłącznik czasowy: zatrzymuje odtwarzanie po czasie albo na końcu utworu. */
+/** Sleep timer: po czasie albo na końcu utworu */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object SleepTimer {
     data class State(val endAt: Long? = null, val endOfTrack: Boolean = false) {
@@ -47,7 +47,7 @@ object SleepTimer {
         _state.value = State()
     }
 
-    /** Wywoływane przez serwis, gdy odtwarzanie zatrzymało się na końcu utworu. */
+    /** serwis woła to, jak zatrzymał się na końcu utworu */
     fun onPausedAtEndOfItem() {
         if (_state.value.endOfTrack) {
             PlaybackService.player?.pauseAtEndOfMediaItems = false

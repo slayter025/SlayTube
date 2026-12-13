@@ -123,7 +123,7 @@ import com.slaytercitytv.slaytube.util.L
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-/** Miejsce zajęte przez paski systemowe i wcięcie aparatu, nawet gdy paski są ukryte. */
+/** miejsce na paski systemowe i wycięcie aparatu, nawet jak paski są schowane */
 private val safeAll: WindowInsets
     @Composable get() = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
 private val safeTop: WindowInsets
@@ -131,7 +131,7 @@ private val safeTop: WindowInsets
 private val safeBottom: WindowInsets
     @Composable get() = safeAll.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
 
-/** Stan odtwarzacza do wyświetlenia, odświeżany z kontrolera. */
+/** stan playera do UI, odświeżany z kontrolera */
 @Stable
 class PlayerUiState {
     var isPlaying by mutableStateOf(false)
@@ -240,7 +240,7 @@ fun PlayerScreen(
     }
 }
 
-// ------------------------------------------------------------------ WIDEO
+// --- WIDEO ---
 
 @Composable
 private fun VideoPlayer(
@@ -263,7 +263,7 @@ private fun VideoPlayer(
     }
 }
 
-/** Sam obraz filmu z warstwą gestów (stuknięcie, podwójne stuknięcie przewija o 10 s). */
+/** sam obraz + gesty (tap, double tap = +/-10 s) */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun VideoSurface(
@@ -337,7 +337,7 @@ private fun VideoSurface(
     }
 }
 
-/** Pionowo: film w świecącej karcie na rozmytym tle, pod nim tytuł i pełne sterowanie. */
+/** pionowo: film w świecącej karcie na rozmytym tle, pod spodem tytuł i sterowanie */
 @Composable
 private fun VideoPortrait(
     player: Player,
@@ -401,7 +401,7 @@ private fun VideoPortrait(
 
             Spacer(Modifier.height(10.dp))
 
-            // Karta z filmem: neonowa ramka i pulsująca poświata (pionowe filmy dopasowane do wysokości)
+            // karta z filmem, neonowa ramka + pulsująca poświata (pionowe filmy pod wysokość)
             Box(
                 Modifier
                     .weight(1f)
@@ -438,7 +438,7 @@ private fun VideoPortrait(
                     onInteract = { },
                     modifier = Modifier.fillMaxSize(),
                 )
-                // Pełny ekran
+                // fullscreen
                 Box(
                     Modifier
                         .align(Alignment.BottomEnd)
@@ -535,7 +535,7 @@ private fun VideoPortrait(
     }
 }
 
-/** Poziomo / pełny ekran: film na całą szerokość, sterowanie w półprzezroczystych "szklanych" panelach. */
+/** poziomo / fullscreen: film na całą szerokość, sterowanie w szklanych panelach */
 @Composable
 private fun VideoFullscreen(
     player: Player,
@@ -587,7 +587,7 @@ private fun VideoFullscreen(
                             )
                         )
                 )
-                // Góra: tytuł w szklanej pigułce i przyciski
+                // góra: tytuł + przyciski
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -640,7 +640,7 @@ private fun VideoFullscreen(
                     }
                 }
 
-                // Środek
+                // środek
                 Row(
                     Modifier.align(Alignment.Center),
                     verticalAlignment = Alignment.CenterVertically,
@@ -667,7 +667,7 @@ private fun VideoFullscreen(
                     }
                 }
 
-                // Dół: szklany panel z osią czasu i przyciskami
+                // dół: oś czasu + przyciski
                 Column(
                     Modifier
                         .align(Alignment.BottomCenter)
@@ -743,7 +743,7 @@ private fun SeekFlash(direction: Int, modifier: Modifier) {
     }
 }
 
-// ------------------------------------------------------------------ MUZYKA
+// --- MUZYKA ---
 
 @Composable
 private fun AudioPlayer(player: Player, state: PlayerUiState, onClose: () -> Unit) {
@@ -751,7 +751,7 @@ private fun AudioPlayer(player: Player, state: PlayerUiState, onClose: () -> Uni
     val scale by animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(450), label = "art")
 
     Box(Modifier.fillMaxSize()) {
-        // Rozmyte tło z okładki
+        // rozmyte tło z okładki
         if (art != null) {
             ArtImage(
                 art,
@@ -900,7 +900,7 @@ private fun ArtImage(art: Any, modifier: Modifier) {
     }
 }
 
-// ------------------------------------------------------------------ WSPÓLNE
+// --- WSPÓLNE ---
 
 private fun togglePlay(player: Player, state: PlayerUiState) {
     when {
@@ -965,7 +965,7 @@ private fun SeekBar(player: Player, state: PlayerUiState, onInteract: () -> Unit
 
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-            // Bufor
+            // bufor
             if (duration > 0) {
                 Box(
                     Modifier

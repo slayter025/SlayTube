@@ -19,6 +19,8 @@ import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.DefaultMediaNotificationProvider
+import com.slaytercitytv.slaytube.R
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.slaytercitytv.slaytube.data.Settings
@@ -26,10 +28,7 @@ import com.slaytercitytv.slaytube.ui.player.PlayerActivity
 import com.slaytercitytv.slaytube.util.LocaleHelper
 import com.slaytercitytv.slaytube.widget.PlayerWidgetState
 
-/**
- * Serwis odtwarzania: trzyma odtwarzacz poza ekranem, więc film i muzyka grają dalej po wyjściu
- * z aplikacji. Daje powiadomienie z przyciskami, sterowanie na ekranie blokady i ze słuchawek.
- */
+/** Serwis odtwarzania: gra po wyjściu z apki, powiadomienie, ekran blokady, słuchawki */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
 
@@ -64,6 +63,11 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        // powiadomienie odtwarzacza też z logo apki zamiast domyślnej ikonki Media3
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_stat_app) }
+        )
+
         Companion.player = player
         player.addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -74,7 +78,7 @@ class PlaybackService : MediaSessionService() {
                 PlayerWidgetState.onPlayerChanged(this@PlaybackService, p)
             }
         })
-        // Odświeżanie paska postępu w widżecie podczas grania
+        // pasek postępu w widżecie w trakcie grania
         ticker = object : Runnable {
             override fun run() {
                 if (player.isPlaying) PlayerWidgetState.onPlayerChanged(this@PlaybackService, player, force = true)
@@ -86,7 +90,7 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, player)
             .setSessionActivity(open)
             .setCallback(object : MediaSession.Callback {
-                // Kontroler przekazuje adres w RequestMetadata, tu zamieniamy go na grywalny element
+                // adres przychodzi w RequestMetadata, tu robię z niego MediaItem
                 override fun onAddMediaItems(
                     mediaSession: MediaSession,
                     controller: MediaSession.ControllerInfo,
@@ -105,10 +109,12 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val p = session?.player
-        if (p == null || !p.playWhenReady || p.mediaItemCount == 0 || !Settings.current.backgroundPlay) {
-            p?.stop()
-            stopSelf()
+        // zamknięcie z ostatnich aplikacji albo krzyżyk w PiP: jak nic nie gra, kończymy.
+        // pauseAllPlayersAndStopSelf zamiast stop() + stopSelf(), bo Media3 mogła już zawołać
+        // startForegroundService i samo stopSelf() przed startForeground() wywalało apkę
+        // (ForegroundServiceDidNotStartInTimeException na Androidzie 14+)
+        if (!isPlaybackOngoing || !Settings.current.backgroundPlay) {
+            pauseAllPlayersAndStopSelf()
         }
     }
 
@@ -126,7 +132,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     companion object {
-        /** Odtwarzacz dostępny w obrębie aplikacji (wyłącznik czasowy, widżet). */
+        /** odtwarzacz dla reszty apki (sleep timer, widżet) */
         @Volatile var player: ExoPlayer? = null
 
         const val EXTRA_AUDIO_URI = "audio_uri"
@@ -135,10 +141,7 @@ class PlaybackService : MediaSessionService() {
     }
 }
 
-/**
- * Fabryka źródeł: strumień online z YouTube bywa podzielony na osobny obraz i dźwięk.
- * Wtedy oba są odtwarzane razem jako jedno źródło.
- */
+/** strumień online bywa rozbity na obraz i dźwięk, wtedy gram oba jako jedno źródło */
 @OptIn(UnstableApi::class)
 class MergingSourceFactory(private val context: Context) : MediaSource.Factory {
     private val default = DefaultMediaSourceFactory(context)

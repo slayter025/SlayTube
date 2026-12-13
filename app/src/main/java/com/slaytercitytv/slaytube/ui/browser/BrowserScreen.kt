@@ -1,5 +1,8 @@
 package com.slaytercitytv.slaytube.ui.browser
 
+import kotlinx.coroutines.delay
+import com.slaytercitytv.slaytube.engine.EngineHost
+import com.slaytercitytv.slaytube.sites.Sites
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.view.View
@@ -80,6 +83,16 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
     var canGoForward by remember { mutableStateOf(false) }
     var customView by remember { mutableStateOf<View?>(null) }
     var customCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+    var showGoTo by remember { mutableStateOf(false) }
+    // przycisk Pobierz: YT od razu, inne strony jak silnik zna adres (sprawdza bez internetu)
+    var downloadable by remember { mutableStateOf(false) }
+    LaunchedEffect(currentUrl) {
+        downloadable = Links.isDownloadable(currentUrl)
+        if (!downloadable && !Sites.isYouTube(currentUrl) && currentUrl.startsWith("http")) {
+            delay(400)
+            downloadable = EngineHost.match(currentUrl, wait = true) != null
+        }
+    }
 
     LaunchedEffect(vm.browserRequest, webView) {
         val req = vm.browserRequest
@@ -117,7 +130,7 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            // Pasek narzędzi
+            // toolbar
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -136,7 +149,7 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
                         .weight(1f)
                         .clip(RoundedCornerShape(50))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable { webView?.loadUrl(HOME) }
+                        .clickable { showGoTo = true }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -182,7 +195,7 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
-                        // Blokowanie reklam przed startem kodu YouTube (gdy WebView to obsługuje)
+                        // adblock przed startem kodu YT (jeśli WebView to umie)
                         val earlySupported = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
                         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                             runCatching {
@@ -201,24 +214,25 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
 
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                 val scheme = request.url.scheme ?: return true
-                                // blokujemy przekierowania do aplikacji YouTube (intent://, vnd.youtube://)
+                                // nie puszczam przekierowań do apki YT (intent://, vnd.youtube://)
                                 return scheme != "http" && scheme != "https"
                             }
 
                             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                                if (!earlySupported) view.evaluateJavascript(AdBlock.earlyScript, null)
+                                if (!earlySupported && Sites.isYouTube(url)) view.evaluateJavascript(AdBlock.earlyScript, null)
                                 url?.let { currentUrl = it }
                             }
 
                             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                                view.evaluateJavascript(AdBlock.script, null)
+                                // skrypt adblocka jest pod YT, na innych stronach tylko blokada serwerów reklam
+                                if (Sites.isYouTube(url)) view.evaluateJavascript(AdBlock.script, null)
                                 url?.let { currentUrl = it }
                                 canGoBack = view.canGoBack()
                                 canGoForward = view.canGoForward()
                             }
 
                             override fun onPageFinished(view: WebView, url: String?) {
-                                view.evaluateJavascript(AdBlock.script, null)
+                                if (Sites.isYouTube(url)) view.evaluateJavascript(AdBlock.script, null)
                                 canGoBack = view.canGoBack()
                                 canGoForward = view.canGoForward()
                                 view.title?.let { if (it.isNotBlank()) title = it }
@@ -252,7 +266,7 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
         }
 
         AnimatedVisibility(
-            visible = visible && customView == null && Links.isDownloadable(currentUrl),
+            visible = visible && customView == null && downloadable,
             enter = scaleIn() + fadeIn(),
             exit = scaleOut() + fadeOut(),
             modifier = Modifier
@@ -279,7 +293,18 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
             }
         }
 
-        // Pełny ekran filmu z odtwarzacza strony
+        if (showGoTo) {
+            GoToDialog(
+                current = currentUrl,
+                onGo = { url ->
+                    showGoTo = false
+                    webView?.loadUrl(url)
+                },
+                onDismiss = { showGoTo = false },
+            )
+        }
+
+        // fullscreen z playera strony
         val cv = customView
         if (visible && cv != null) {
             key(cv) {

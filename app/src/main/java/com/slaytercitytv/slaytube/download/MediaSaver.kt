@@ -14,7 +14,7 @@ import com.slaytercitytv.slaytube.util.L
 import java.io.File
 import java.io.IOException
 
-/** Przenosi gotowe pliki z cache do publicznych folderów (Filmy/Muzyka/Obrazy > SlayTube). */
+/** przenosi gotowe pliki z cache do Filmy/Muzyka/Obrazy > SlayTube */
 object MediaSaver {
     private val videoExt = setOf("mp4", "mkv", "webm", "mov", "3gp")
     private val audioExt = setOf("mp3", "m4a", "opus", "ogg", "flac", "wav", "aac")

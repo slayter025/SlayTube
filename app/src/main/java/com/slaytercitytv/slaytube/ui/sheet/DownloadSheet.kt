@@ -2,6 +2,7 @@
 
 package com.slaytercitytv.slaytube.ui.sheet
 
+import com.slaytercitytv.slaytube.sites.Sites
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,12 +56,14 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -98,6 +101,7 @@ fun DownloadSheet(
     onStream: () -> Unit,
     subscribed: Boolean = false,
     onSubscribe: (() -> Unit)? = null,
+    onOpenSettings: ((String) -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -123,6 +127,7 @@ fun DownloadSheet(
                 thumbnail = info?.thumbnail ?: state.preview?.thumbnail,
                 playlistCount = info?.takeIf { it.isPlaylist }?.entryCount,
                 live = info?.isLive == true,
+                source = Sites.badge(state.url),
             )
             Spacer(Modifier.height(18.dp))
 
@@ -137,9 +142,34 @@ fun DownloadSheet(
             ) { phase ->
                 when (phase) {
                     0 -> LoadingOptions()
-                    1 -> ErrorCard(state.error ?: L.s(R.string.error_generic), onRetry = onRetry)
+                    1 -> {
+                        val err = state.error ?: L.s(R.string.error_generic)
+                        // logowanie / blokada regionalna -> od razu przycisk do właściwych ustawień
+                        val fix = when (err) {
+                            L.s(R.string.err_login), L.s(R.string.err_premium) -> "accounts"
+                            L.s(R.string.err_geo) -> "proxy"
+                            else -> null
+                        }
+                        ErrorCard(
+                            err,
+                            onRetry = onRetry,
+                            actionLabel = fix?.let { L.s(if (it == "accounts") R.string.fix_login else R.string.fix_proxy) },
+                            onAction = if (fix != null && onOpenSettings != null) ({ onOpenSettings(fix) }) else null,
+                        )
+                    }
                     else -> info?.let { Options(it, state, onDownload, onStream, subscribed, onSubscribe) }
                 }
+            }
+            // czasy analizy, tylko debug
+            val debuggable = (LocalContext.current.applicationInfo.flags and
+                android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            if (debuggable && state.timing != null) {
+                Text(
+                    "⏱ " + state.timing,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
             }
         }
     }
@@ -154,6 +184,7 @@ private fun HeaderCard(
     thumbnail: String?,
     playlistCount: Int?,
     live: Boolean,
+    source: String? = null,
 ) {
     Box(
         Modifier
@@ -177,6 +208,10 @@ private fun HeaderCard(
                     )
                 )
         )
+        // skąd jest film (dla YT nie pokazuję, to domyślne źródło)
+        if (source != null) {
+            Tag(source, Color.Black.copy(alpha = 0.7f), Modifier.align(Alignment.TopStart).padding(10.dp))
+        }
         Row(
             Modifier
                 .align(Alignment.TopEnd)
@@ -216,13 +251,13 @@ private fun HeaderCard(
 }
 
 @Composable
-private fun Tag(text: String, color: Color) {
+private fun Tag(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(
         text,
         color = Color.White,
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .background(color)
             .padding(horizontal = 8.dp, vertical = 3.dp)
@@ -283,9 +318,17 @@ private fun Options(
     onSubscribe: (() -> Unit)?,
 ) {
     val settings by Settings.state.collectAsStateWithLifecycle()
-    var kind by remember(info.id) { mutableStateOf(settings.defaultKind) }
-    val defaultHeight = info.heights.firstOrNull { it <= settings.defaultHeight } ?: info.heights.lastOrNull() ?: 720
+    // samo audio (np. SoundCloud) -> od razu Muzyka
+    var kind by remember(info.id) {
+        mutableStateOf(if (!info.hasVideo && settings.defaultKind == DownloadKind.VIDEO) DownloadKind.AUDIO else settings.defaultKind)
+    }
+    val defaultHeight = info.heights.firstOrNull { it <= settings.defaultHeight } ?: info.heights.lastOrNull() ?: 0
     var height by remember(info.id) { mutableIntStateOf(defaultHeight) }
+    var heightTouched by remember(info.id) { mutableStateOf(false) }
+    // po pełnej analizie mogą dojść jakości, dopasowuję wybór jeśli user nic nie klikał
+    LaunchedEffect(info.heights) {
+        if (!heightTouched || height !in info.heights) height = defaultHeight
+    }
     var container by remember(info.id) { mutableStateOf(settings.container) }
     var audioFormat by remember(info.id) { mutableStateOf(settings.audioFormat) }
     var audioQuality by remember(info.id) { mutableStateOf(settings.audioQuality) }
@@ -297,23 +340,37 @@ private fun Options(
     var editingClip by remember(info.id) { mutableStateOf(false) }
 
     Column {
-        // Typ
+        // typ
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Pill(kind == DownloadKind.VIDEO, { kind = DownloadKind.VIDEO }, Modifier.weight(1f), L.s(R.string.tab_video), icon = Icons.Rounded.Movie)
+            if (info.hasVideo) {
+                Pill(kind == DownloadKind.VIDEO, { kind = DownloadKind.VIDEO }, Modifier.weight(1f), L.s(R.string.tab_video), icon = Icons.Rounded.Movie)
+            }
             Pill(kind == DownloadKind.AUDIO, { kind = DownloadKind.AUDIO }, Modifier.weight(1f), L.s(R.string.tab_music), icon = Icons.Rounded.MusicNote)
             Pill(kind == DownloadKind.THUMBNAIL, { kind = DownloadKind.THUMBNAIL }, Modifier.weight(1f), L.s(R.string.tab_cover), icon = Icons.Rounded.Image)
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(if (state.refining) 12.dp else 18.dp))
+        if (state.refining) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 2.dp, bottom = 12.dp)) {
+                CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    L.s(R.string.analysis_refining),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
         when (kind) {
             DownloadKind.VIDEO -> {
                 Label(L.s(R.string.label_quality))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    info.heights.forEach { h ->
+                    // strona nie podała jakości -> jedna opcja "najlepsza dostępna"
+                    info.heights.ifEmpty { listOf(0) }.forEach { h ->
                         val fps = info.fpsByHeight[h]?.takeIf { it > 30 }
                         Pill(
                             selected = height == h,
-                            onClick = { height = h },
+                            onClick = { height = h; heightTouched = true },
                             label = Fmt.quality(h) + (fps?.let { " $it" } ?: ""),
                             sublabel = Fmt.bytes(info.sizeByHeight[h])?.let { "~$it" },
                             badge = Fmt.qualityBadge(h),
@@ -501,7 +558,7 @@ private fun Options(
                 Spacer(Modifier.width(6.dp))
                 Text(L.s(R.string.action_schedule), maxLines = 1)
             }
-            if (onSubscribe != null && info.channelUrl != null) {
+            if (onSubscribe != null && info.channelUrl != null && Sites.isYouTube(state.url)) {
                 OutlinedButton(
                     onClick = onSubscribe,
                     enabled = !subscribed,
@@ -514,7 +571,8 @@ private fun Options(
                 }
             }
         }
-        if (!info.isPlaylist) {
+        // oglądanie online na razie tylko dla YT, inne strony często chcą swoich nagłówków
+        if (!info.isPlaylist && Sites.isYouTube(state.url)) {
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = onStream,

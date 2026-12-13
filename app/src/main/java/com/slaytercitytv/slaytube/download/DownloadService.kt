@@ -31,7 +31,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.ConcurrentHashMap
 
-/** Serwis pierwszoplanowy: kolejka pobierania, postęp w powiadomieniu. */
+/** Foreground service: kolejka + postęp w powiadomieniu */
 class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -133,8 +133,8 @@ class DownloadService : Service() {
         const val EXTRA_ID = "id"
 
         /**
-         * Dodaje zadanie. Przy włączonym "tylko Wi-Fi" i sieci komórkowej zadanie czeka
-         * jako zaplanowane, aż pojawi się Wi-Fi. Zwraca true, jeśli pobieranie ruszyło od razu.
+         * Dodaje zadanie. Przy "tylko wifi" na komórkowych czeka jako zaplanowane.
+         * true = ruszyło od razu
          */
         fun enqueue(context: Context, task: DownloadTask, scheduled: Boolean = false): Boolean {
             if (scheduled || DownloadScheduler.mustWaitForWifi(context)) {
@@ -175,12 +175,12 @@ class DownloadService : Service() {
             )
         }
 
-        /** Powiadomienie z postępem (wspólne dla serwisu i zadań w tle). */
+        /** powiadomienie z postępem, wspólne dla serwisu i workerów */
         fun summaryNotification(context: Context): Notification {
             val active = DownloadStore.tasks.value.filter { it.status.isActive }
             val current = active.firstOrNull { it.status != TaskStatus.QUEUED } ?: active.firstOrNull()
             val b = NotificationCompat.Builder(context, SlayTubeApp.CHANNEL_PROGRESS)
-                .setSmallIcon(R.drawable.ic_stat_download)
+                .setSmallIcon(R.drawable.ic_stat_app)
                 .setColor(0xFFFF2E63.toInt())
                 .setContentTitle(
                     when {

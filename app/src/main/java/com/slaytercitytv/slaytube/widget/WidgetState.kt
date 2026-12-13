@@ -22,7 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
-/** Wczytuje obrazek do widżetu (miniatury, okładki). */
+/** obrazek do widżetu (miniatury, okładki) */
 suspend fun loadWidgetBitmap(context: Context, url: String?, w: Int, h: Int): Bitmap? {
     url ?: return null
     return runCatching {
@@ -31,7 +31,7 @@ suspend fun loadWidgetBitmap(context: Context, url: String?, w: Int, h: Int): Bi
     }.getOrNull()
 }
 
-/** Stan mini odtwarzacza zapisywany przez serwis odtwarzania i czytany przez widżet. */
+/** stan mini playera: serwis zapisuje, widżet czyta */
 object PlayerWidgetState {
     data class Snapshot(
         val active: Boolean,
@@ -73,7 +73,7 @@ object PlayerWidgetState {
         return if (f.exists()) runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull() else null
     }
 
-    /** Wywoływane na wątku głównym przy zmianach odtwarzacza. */
+    /** main thread, przy zmianach playera */
     fun onPlayerChanged(context: Context, player: Player, force: Boolean = false) {
         val now = System.currentTimeMillis()
         if (!force && now - lastSave < 700) {
@@ -131,8 +131,8 @@ object PlayerWidgetState {
     }
 }
 
-/** Odświeżanie widżetów po zmianach w danych aplikacji (z ograniczeniem częstotliwości). */
-// Trzyma tylko applicationContext (żyje tyle co aplikacja), więc nie ma wycieku pamięci
+/** odświeżanie widżetów po zmianach (z limitem) */
+// tylko applicationContext, więc leaka nie ma
 @SuppressLint("StaticFieldLeak")
 object WidgetUpdater {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -144,7 +144,7 @@ object WidgetUpdater {
         app = context.applicationContext
     }
 
-    /** important = zmiana statusu / zapis (odświeża też "ostatnio pobrane" i statystyki). */
+    /** important = zmiana statusu / zapis, odświeża też ostatnio pobrane i statystyki */
     fun onDownloadsChanged(important: Boolean) {
         if (!::app.isInitialized) return
         val now = System.currentTimeMillis()

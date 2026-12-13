@@ -25,7 +25,14 @@ data class AppSettings(
     val autoUpdate: Boolean = true,
     val nightly: Boolean = false,
     val playerClient: String = "",
+    val fastAnalysis: Boolean = true,
+    val lightAnalysis: Boolean = true,
+    val fastClip: Boolean = false,
+    /** gdzie szuka pole wyszukiwania: youtube / soundcloud */
+    val searchSource: String = "youtube",
     val language: String = "",
+    /** ekran nie gaśnie, dopóki aplikacja jest na wierzchu */
+    val keepScreenOn: Boolean = false,
     val pip: Boolean = true,
     val backgroundPlay: Boolean = true,
     val wifiOnly: Boolean = false,
@@ -75,7 +82,13 @@ object Settings {
             autoUpdate = prefs.getBoolean("autoUpdate", d.autoUpdate),
             nightly = prefs.getBoolean("nightly", d.nightly),
             playerClient = prefs.getString("playerClient", d.playerClient)!!,
+            fastAnalysis = prefs.getBoolean("fastAnalysis", d.fastAnalysis),
+            lightAnalysis = prefs.getBoolean("lightAnalysis", d.lightAnalysis),
+            fastClip = prefs.getBoolean("fastClip", d.fastClip),
+            // wyszukiwanie na CDA zostało wycofane, wtedy wracamy do YouTube
+            searchSource = prefs.getString("searchSource", d.searchSource)!!.takeIf { it == "youtube" || it == "soundcloud" } ?: d.searchSource,
             language = prefs.getString("language", d.language)!!,
+            keepScreenOn = prefs.getBoolean("keepScreenOn", d.keepScreenOn),
             pip = prefs.getBoolean("pip", d.pip),
             backgroundPlay = prefs.getBoolean("backgroundPlay", d.backgroundPlay),
             wifiOnly = prefs.getBoolean("wifiOnly", d.wifiOnly),
@@ -88,7 +101,7 @@ object Settings {
         )
     }
 
-    // commit(): zapis musi być gotowy przed ewentualnym recreate() po zmianie języka
+    // commit zamiast apply, bo po zmianie języka od razu leci recreate()
     fun update(block: (AppSettings) -> AppSettings) {
         val s = block(_state.value)
         _state.value = s
@@ -109,7 +122,12 @@ object Settings {
             putBoolean("autoUpdate", s.autoUpdate)
             putBoolean("nightly", s.nightly)
             putString("playerClient", s.playerClient)
+            putBoolean("fastAnalysis", s.fastAnalysis)
+            putBoolean("lightAnalysis", s.lightAnalysis)
+            putBoolean("fastClip", s.fastClip)
+            putString("searchSource", s.searchSource)
             putString("language", s.language)
+            putBoolean("keepScreenOn", s.keepScreenOn)
             putBoolean("pip", s.pip)
             putBoolean("backgroundPlay", s.backgroundPlay)
             putBoolean("wifiOnly", s.wifiOnly)

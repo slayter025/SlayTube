@@ -49,7 +49,7 @@ import com.slaytercitytv.slaytube.ui.theme.Brand
 import com.slaytercitytv.slaytube.ui.theme.gradient
 import com.slaytercitytv.slaytube.util.L
 
-/** Futurystyczne okienko z prośbą o wsparcie: kryształ w wirującym pierścieniu, neonowa ramka, poświata. */
+/** Okienko wsparcia: kryształ w kręcącym się pierścieniu, neonowa ramka */
 @Composable
 fun SupportDialog(onSupport: () -> Unit, onLater: () -> Unit) {
     val total = remember { SupportPrompt.totalDownloads }
@@ -65,7 +65,7 @@ fun SupportDialog(onSupport: () -> Unit, onLater: () -> Unit) {
                 .clip(shape)
                 .background(Brush.verticalGradient(listOf(Color(0xFF1B1433), Color(0xFF0C0A16))))
                 .drawBehind {
-                    // Poświata za kryształem
+                    // poświata
                     drawCircle(
                         Brush.radialGradient(
                             listOf(Brand.Violet.copy(alpha = pulse), Color.Transparent),
@@ -75,7 +75,7 @@ fun SupportDialog(onSupport: () -> Unit, onLater: () -> Unit) {
                         radius = size.width * 0.55f,
                         center = Offset(size.width / 2, 92.dp.toPx()),
                     )
-                    // Delikatna siatka linii, klimat interfejsu z przyszłości
+                    // siatka w tle
                     val step = 22.dp.toPx()
                     var y = 0f
                     while (y < size.height) {
@@ -93,7 +93,7 @@ fun SupportDialog(onSupport: () -> Unit, onLater: () -> Unit) {
                 Modifier.padding(horizontal = 22.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Kryształ w wirującym pierścieniu
+                // kryształ + pierścień
                 Box(Modifier.size(128.dp), contentAlignment = Alignment.Center) {
                     Box(
                         Modifier

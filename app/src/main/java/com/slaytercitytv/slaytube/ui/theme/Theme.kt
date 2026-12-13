@@ -120,7 +120,7 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
-/** Czy aktywny jest jasny motyw (do miejsc, które same dobierają kolory). */
+/** jasny motyw? (dla miejsc, które same dobierają kolory) */
 val LocalLightTheme = staticCompositionLocalOf { false }
 
 @Composable

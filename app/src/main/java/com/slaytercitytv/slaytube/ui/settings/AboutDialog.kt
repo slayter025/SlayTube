@@ -108,7 +108,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp)),
         ) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                // Nagłówek z gradientem
+                // nagłówek
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -139,7 +139,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 }
 
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    // Wersje
+                    // wersje
                     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Column(Modifier.padding(vertical = 6.dp)) {
                             VersionRow(Icons.Rounded.PhoneAndroid, L.s(R.string.about_app_version), appVersion(context))
@@ -170,12 +170,12 @@ fun AboutDialog(onDismiss: () -> Unit) {
                         R.string.about_f5, R.string.about_f6, R.string.about_f7, R.string.about_f8,
                     ).forEach { Feature(L.s(it)) }
 
-                    // Autor
+                    // autor
                     SectionTitle(L.s(R.string.about_author))
                     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Column(Modifier.padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                // Avatar z kanału YouTube; zanim się wczyta (lub bez internetu) widać literę S
+                                // avatar z kanału, zanim się wczyta (albo offline) jest literka S
                                 Box(
                                     Modifier
                                         .size(56.dp)
@@ -227,7 +227,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                         }
                     }
 
-                    // Wsparcie
+                    // wsparcie
                     Spacer(Modifier.height(14.dp))
                     Row(
                         Modifier
@@ -260,7 +260,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                         }
                         Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
-                    // Kod źródłowy i licencje
+                    // kod + licencje
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(

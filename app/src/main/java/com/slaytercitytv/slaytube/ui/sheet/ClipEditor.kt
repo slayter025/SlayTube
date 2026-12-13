@@ -93,9 +93,8 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToLong
 
 /**
- * Pełnoekranowy edytor fragmentu: podgląd filmu lub muzyki, oś czasu z dwoma uchwytami
- * i odtworzenie samego fragmentu przed zatwierdzeniem. Okno nie przewija się,
- * więc przesuwanie uchwytów nigdy nie rusza strony.
+ * Edytor fragmentu na cały ekran: podgląd, oś czasu z dwoma uchwytami, odtworzenie samego fragmentu.
+ * Okno się nie przewija, więc ruszanie uchwytami nie scrolluje strony.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -146,7 +145,7 @@ fun ClipEditorDialog(
         }
     }
 
-    // Wczytanie strumienia do podglądu
+    // strumień do podglądu
     LaunchedEffect(url) {
         try {
             val st = YtDlp.streamInfo(url)
@@ -168,12 +167,12 @@ fun ClipEditorDialog(
         }
     }
 
-    // Śledzenie pozycji i zatrzymanie na końcu fragmentu
+    // pozycja + stop na końcu fragmentu
     LaunchedEffect(Unit) {
         while (true) {
             val p = player.currentPosition / 1000f
             if (!loading) position = p
-            // Odtwarzanie nigdy nie wychodzi poza zaznaczony fragment
+            // nigdy nie gra poza zaznaczonym fragmentem
             if (player.isPlaying && (p >= end || p < start - 0.5f)) {
                 if (p >= end) player.pause()
                 player.seekTo((start * 1000).toLong())
@@ -219,7 +218,7 @@ fun ClipEditorDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        // Edytor ma zawsze ciemny wygląd, niezależnie od motywu aplikacji
+        // edytor zawsze ciemny, niezależnie od motywu
         SlayTheme(forceDark = true) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(
@@ -233,7 +232,7 @@ fun ClipEditorDialog(
                     .systemBarsPadding()
                     .padding(horizontal = 18.dp, vertical = 8.dp)
             ) {
-                // Nagłówek
+                // nagłówek
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, L.s(R.string.cancel)) }
                     Column(Modifier.weight(1f)) {
@@ -250,7 +249,7 @@ fun ClipEditorDialog(
                 }
                 Spacer(Modifier.height(12.dp))
 
-                // Podgląd
+                // podgląd
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -320,7 +319,7 @@ fun ClipEditorDialog(
                             ) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(36.dp), tint = Color.White) }
                         }
                     }
-                    // Aktualny czas w rogu
+                    // czas w rogu
                     Text(
                         Fmt.eta(position.toLong()),
                         Modifier
@@ -336,7 +335,7 @@ fun ClipEditorDialog(
 
                 Spacer(Modifier.height(18.dp))
 
-                // Oś czasu: zaznaczony fragment + głowica odtwarzania, dotknięcie przewija
+                // oś czasu: fragment + głowica, tap przewija
                 Timeline(
                     start = start / total,
                     end = end / total,
@@ -364,7 +363,7 @@ fun ClipEditorDialog(
 
                 Spacer(Modifier.height(14.dp))
 
-                // Dokładne ustawianie początku i końca
+                // dokładne ustawianie początku / końca
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     EdgeCard(
                         label = L.s(R.string.clip_start),
@@ -452,7 +451,7 @@ private fun Timeline(start: Float, end: Float, position: Float, onSeek: (Float) 
             Size((x1 - x0).coerceAtLeast(2f), barH),
             r,
         )
-        // Głowica
+        // głowica
         val px = position * size.width
         drawRoundRect(Color.White, Offset(px - 1.5.dp.toPx(), 0f), Size(3.dp.toPx(), h), CornerRadius(2f, 2f))
         drawCircle(Color.White, 4.dp.toPx(), Offset(px, 2.dp.toPx()))

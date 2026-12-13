@@ -18,7 +18,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Stałe publicznego wydania. */
+/** stałe do publicznego wydania */
 object AppConfig {
     const val GITHUB_REPO = "slayter025/SlayTube"
     const val GITHUB_URL = "https://github.com/$GITHUB_REPO"
@@ -32,7 +32,7 @@ object AppConfig {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode }.getOrDefault(0L)
 }
 
-/** Logi nieudanych pobrań (ostatnie linie silnika), dołączane do zgłoszeń. */
+/** logi nieudanych pobrań (ostatnie linie silnika) do zgłoszeń */
 object ErrorLogs {
     private fun dir(context: Context) = File(context.filesDir, "logs").apply { mkdirs() }
 
@@ -40,7 +40,7 @@ object ErrorLogs {
         runCatching {
             val d = dir(context)
             File(d, "$id.txt").writeText(text.takeLast(60_000))
-            // Trzymamy tylko 30 najnowszych logów
+            // trzymam max 30
             d.listFiles()?.sortedByDescending { it.lastModified() }?.drop(30)?.forEach { it.delete() }
         }
     }
@@ -49,7 +49,7 @@ object ErrorLogs {
         runCatching { File(dir(context), "$id.txt").takeIf { it.exists() }?.readText() }.getOrNull()
 }
 
-/** Zapisuje szczegóły awarii do pliku, żeby przy następnym starcie zaproponować zgłoszenie. */
+/** zapis crasha, przy następnym starcie proponuję zgłoszenie */
 object CrashReporter {
     private const val FILE = "last_crash.txt"
 
@@ -77,7 +77,7 @@ object CrashReporter {
     }
 }
 
-/** Dane do zgłoszenia problemu. */
+/** dane do zgłoszenia */
 data class ReportRequest(
     val kind: Kind,
     val error: String? = null,
@@ -90,10 +90,7 @@ data class ReportRequest(
     enum class Kind { GENERAL, DOWNLOAD, CRASH }
 }
 
-/**
- * Ostatni przechwycony błąd zapisany na dysku. Każdy nowy błąd go nadpisuje, więc po przypadkowym
- * zamknięciu okna ten sam raport można wysłać z Ustawień (Zgłoś problem).
- */
+/** Ostatni złapany błąd na dysku. Nowy nadpisuje stary, więc po przypadkowym zamknięciu okna można wysłać z Ustawień. */
 object LastReport {
     private const val FILE = "last_report.json"
 
@@ -140,7 +137,7 @@ object Reports {
         return "[SlayTube $v] $what"
     }
 
-    /** Informacje techniczne (bez danych osobowych). */
+    /** info techniczne, bez danych osobowych */
     fun techInfo(context: Context, r: ReportRequest, includeUrl: Boolean): String = buildString {
         val s = Settings.current
         val engine = (Engine.state.value as? Engine.State.Ready)?.version ?: Engine.state.value.javaClass.simpleName
@@ -169,9 +166,9 @@ object Reports {
     }
 
     /**
-     * Mail z gotową treścią; długi log idzie jako załącznik.
-     * Każdą aplikację pocztową adresujemy wprost (setPackage), bo systemowe okno wyboru
-     * z "selektorem" mailto na wielu telefonach pokazywało pustą listę.
+     * Mail z gotową treścią, długi log jako załącznik.
+     * Każdą apkę pocztową adresuję wprost (setPackage), bo chooser z selektorem mailto
+     * na sporej części telefonów pokazywał pustą listę.
      */
     fun sendEmail(context: Context, subject: String, body: String): Boolean {
         val pm = context.packageManager
@@ -186,7 +183,7 @@ object Reports {
 
         val intents = mailPackages.map { pkg ->
             if (file == null) {
-                // Bez załącznika: SENDTO mailto, które obsługuje każda aplikacja pocztowa
+                // bez załącznika: zwykłe SENDTO mailto
                 Intent(Intent.ACTION_SENDTO, "mailto:".toUri()).apply {
                     setPackage(pkg)
                     putExtra(Intent.EXTRA_EMAIL, arrayOf(AppConfig.SUPPORT_EMAIL))

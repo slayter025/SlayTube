@@ -19,6 +19,7 @@ class SlayTubeApp : Application() {
         super.onCreate()
         com.slaytercitytv.slaytube.util.CrashReporter.install(this)
         Settings.init(this)
+        com.slaytercitytv.slaytube.data.Network.init(this)
         L.init(this)
         SupportPrompt.init(this)
         DownloadStore.init(this)

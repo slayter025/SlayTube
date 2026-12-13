@@ -7,10 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Okienko z prośbą o wsparcie: pojawia się co [EVERY] udanych pobrań,
- * ale najwyżej [MAX_PER_WEEK] razy w ciągu 7 dni.
- */
+/** Okienko wsparcia: co [EVERY] pobrań, max [MAX_PER_WEEK] razy na 7 dni */
 object SupportPrompt {
     const val EVERY = 10
     const val MAX_PER_WEEK = 3
@@ -49,7 +46,7 @@ object SupportPrompt {
         _pending.value = true
     }
 
-    /** Łączna liczba udanych pobrań (do pokazania w okienku). */
+    /** ile udanych pobrań, pokazuję w okienku */
     val totalDownloads: Int get() = if (::prefs.isInitialized) prefs.getInt("count", 0) else 0
 
     fun dismiss() {
@@ -57,7 +54,7 @@ object SupportPrompt {
         prefs.edit { putBoolean("pending", false) }
     }
 
-    /** Do testów: wymusza pokazanie okienka. */
+    /** do testów, wymusza okienko */
     fun forceShow() {
         _pending.value = true
     }

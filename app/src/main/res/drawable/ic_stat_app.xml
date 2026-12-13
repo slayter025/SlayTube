@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- logo SlayTube do paska powiadomień (biała sylwetka, jak ikona monochromatyczna) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="52"
+    android:viewportHeight="52">
+    <group
+        android:translateX="-33.5"
+        android:translateY="-29">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M39,32 L80,55 L52,55 Z" />
+        <path
+            android:fillColor="#99FFFFFF"
+            android:pathData="M39,78 L80,55 L52,55 Z" />
+        <path
+            android:fillColor="#CCFFFFFF"
+            android:pathData="M39,32 L39,78 L52,55 Z" />
+    </group>
+</vector>

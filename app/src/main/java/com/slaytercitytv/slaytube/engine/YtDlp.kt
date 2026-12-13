@@ -1,16 +1,21 @@
 package com.slaytercitytv.slaytube.engine
 
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.data.AppSettings
 import com.slaytercitytv.slaytube.data.DownloadKind
 import com.slaytercitytv.slaytube.data.DownloadTask
 import com.slaytercitytv.slaytube.data.MediaInfo
+import com.slaytercitytv.slaytube.data.Network
 import com.slaytercitytv.slaytube.data.SearchItem
 import com.slaytercitytv.slaytube.data.Settings
+import com.slaytercitytv.slaytube.sites.Sites
 import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.Links
 import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,15 +25,46 @@ import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 
-/** Wszystkie wywołania yt-dlp w jednym miejscu. */
+/** Wszystkie wywołania yt-dlp w jednym miejscu */
 object YtDlp {
     private lateinit var cacheDir: File
 
     fun init(context: Context) {
-        cacheDir = File(context.cacheDir, "yt-dlp-cache").apply { mkdirs() }
+        // noBackupFilesDir, bo cacheDir system potrafi wyczyścić,
+        // a tu yt-dlp trzyma dane odtwarzacza YT
+        cacheDir = File(context.noBackupFilesDir, "yt-dlp-cache").apply { mkdirs() }
+        EngineHost.init(context)
+        InfoCache.init(context)
+        PreparedInfo.init(context)
     }
 
-    /** Zapasowi klienci YouTube, gdy domyślni nie zwrócą formatów. */
+    private const val TAG = "SlayEngine"
+
+    /** do szybkiego podglądu, bez JS odtwarzacza */
+    private const val QUICK_CLIENT = "visionos"
+
+    /** najpierw stały proces, jak zajęty / niedostępny to zwykle przez bibliotekę */
+    private suspend fun exec(req: YoutubeDLRequest, label: String, useWorker: Boolean = true): String {
+        val t0 = SystemClock.elapsedRealtime()
+        if (useWorker) {
+            val args = EngineHost.libraryArgs() + req.buildCommand()
+            val r = try {
+                EngineHost.tryExecute(args)
+            } catch (e: YoutubeDLException) {
+                Log.w(TAG, "$label failed after ${SystemClock.elapsedRealtime() - t0} ms: ${e.message?.takeLast(300)}")
+                throw e
+            }
+            r?.let {
+                Log.i(TAG, "$label: ${SystemClock.elapsedRealtime() - t0} ms (worker, engine ${it.ms} ms)")
+                return it.out
+            }
+        }
+        val out = withContext(Dispatchers.IO) { YoutubeDL.getInstance().execute(req).out }
+        Log.i(TAG, "$label: ${SystemClock.elapsedRealtime() - t0} ms (process)")
+        return out
+    }
+
+    /** zapasowi klienci, jak domyślni nie dadzą formatów */
     const val FALLBACK_CLIENTS = "default,tv_simply,web_safari,android_vr,mweb"
 
     fun isFormatError(e: Throwable): Boolean {
@@ -39,40 +75,85 @@ object YtDlp {
     }
 
     private fun YoutubeDLRequest.common(
+        target: String?,
         s: AppSettings = Settings.current,
         clientOverride: String? = null,
+        quick: Boolean = false,
+        light: Boolean = false,
     ): YoutubeDLRequest {
         addOption("--no-warnings")
-        // cache: yt-dlp trzyma tu rozszyfrowane funkcje odtwarzacza YouTube, kolejne zapytania są szybsze
+        // cache yt-dlp (rozszyfrowane funkcje odtwarzacza), kolejne zapytania szybsze
         addOption("--cache-dir", cacheDir.absolutePath)
         addOption("--socket-timeout", 20)
-        val client = clientOverride ?: s.playerClient
-        if (client.isNotBlank()) {
-            addOption("--extractor-args", "youtube:player_client=$client")
-        }
+        val args = mutableListOf<String>()
+        val client = if (quick) QUICK_CLIENT else clientOverride ?: s.playerClient
+        if (client.isNotBlank()) args += "player_client=$client"
+        // lekka analiza: bez HLS/DASH i auto tłumaczeń napisów, mniej zapytań i mniejszy JSON
+        if (quick || light) args += "skip=hls,dash,translated_subs"
+        if (args.isNotEmpty()) addOption("--extractor-args", "youtube:" + args.joinToString(";"))
+        // sieć i dostęp: proxy, kraj, logowanie (tylko dla stron, których dotyczą)
+        Network.proxyFor(target)?.let { addOption("--proxy", it) }
+        Network.current.country.takeIf { it.isNotBlank() }?.let { addOption("--xff", it) }
+        Network.cookiesFor(target)?.let { addOption("--cookies", it.absolutePath) }
         return this
     }
 
-    private fun jsonOut(out: String): JSONObject {
+    private fun jsonText(out: String): String {
         val start = out.indexOf('{')
         val end = out.lastIndexOf('}')
         require(start in 0..<end) { L.s(R.string.err_no_data) }
-        return JSONObject(out.substring(start, end + 1))
+        return out.substring(start, end + 1)
     }
 
-    suspend fun search(query: String, count: Int = 25): List<SearchItem> = withContext(Dispatchers.IO) {
+    private fun jsonOut(out: String): JSONObject = JSONObject(jsonText(out))
+
+    suspend fun search(query: String, source: String = "youtube", count: Int = 25): List<SearchItem> = withContext(Dispatchers.IO) {
         Engine.awaitReady()
-        val req = YoutubeDLRequest("ytsearch$count:$query").common().apply {
+        if (source == "soundcloud" || source == "cda") {
+            val site = if (source == "cda") "https://www.cda.pl/" else "https://soundcloud.com/"
+            // te same proxy / ciasteczka / cache co przy pobieraniu
+            val args = EngineHost.libraryArgs() + YoutubeDLRequest(site).common(site).buildCommand()
+            val t0 = SystemClock.elapsedRealtime()
+            val arr = EngineHost.siteSearch(source, query, count, args)
+            Log.i(TAG, "search $source: ${arr?.length()} in ${SystemClock.elapsedRealtime() - t0} ms")
+            if (arr != null) return@withContext buildList {
+                for (i in 0 until arr.length()) {
+                    val e = arr.optJSONObject(i) ?: continue
+                    val id = e.str("id") ?: continue
+                    val url = e.str("url") ?: continue
+                    add(
+                        SearchItem(
+                            id = id,
+                            url = url,
+                            title = e.str("title") ?: L.s(R.string.untitled),
+                            channel = e.str("channel"),
+                            duration = e.num("duration"),
+                            viewCount = e.num("views"),
+                            thumbnail = e.str("thumbnail"),
+                        )
+                    )
+                }
+            }
+            // worker padł: SoundCloud jeszcze zwykłą drogą, CDA nie ma jak
+            if (source == "cda") throw IllegalStateException(L.s(R.string.search_failed))
+        }
+        val sc = source == "soundcloud"
+        val prefix = if (sc) "scsearch" else "ytsearch"
+        val site = if (sc) "https://soundcloud.com/" else "https://www.youtube.com/"
+        val req = YoutubeDLRequest("$prefix$count:$query").common(site).apply {
             addOption("-J")
             addOption("--flat-playlist")
         }
-        val o = jsonOut(YoutubeDL.getInstance().execute(req).out)
+        val o = jsonOut(exec(req, "search"))
         val entries = o.optJSONArray("entries") ?: JSONArray()
         buildList {
             for (i in 0 until entries.length()) {
                 val e = entries.optJSONObject(i) ?: continue
                 val id = e.str("id") ?: continue
-                val url = e.str("url")?.takeIf { it.startsWith("http") } ?: "https://www.youtube.com/watch?v=$id"
+                // SoundCloud daje w url adres API, do pokazania i przeglądarki lepszy zwykły link
+                val url = (if (sc) e.str("webpage_url") else null)
+                    ?: e.str("url")?.takeIf { it.startsWith("http") }
+                    ?: "https://www.youtube.com/watch?v=$id"
                 add(
                     SearchItem(
                         id = id,
@@ -81,38 +162,86 @@ object YtDlp {
                         channel = e.str("channel") ?: e.str("uploader"),
                         duration = e.num("duration"),
                         viewCount = e.num("view_count"),
-                        thumbnail = "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+                        thumbnail = if (sc) e.str("thumbnail") ?: bestThumb(e) else "https://i.ytimg.com/vi/$id/hqdefault.jpg",
                     )
                 )
             }
         }
     }
 
-    suspend fun fetchInfo(url: String): MediaInfo = withContext(Dispatchers.IO) {
+    /** null jak nie ma albo nieaktualne */
+    fun cachedInfo(url: String): MediaInfo? = InfoCache.get(url)
+
+    /** czy przy pobieraniu bez zapisanego wyniku próbować najpierw lekkiego klienta */
+    fun canQuickDownload(task: DownloadTask, s: AppSettings): Boolean =
+        Sites.isYouTube(task.url) && !task.spec.playlist && !Links.isCollection(task.url) && s.playerClient.isBlank() &&
+            !(task.spec.kind == DownloadKind.VIDEO && s.subtitles)
+
+    /** szybki podgląd tylko dla pojedynczych filmów */
+    fun supportsQuick(url: String): Boolean = Sites.isYouTube(url) && !Links.isCollection(url)
+
+    /** Szybki podgląd jednym lekkim klientem. Może nie mieć wszystkich jakości, dlatego zawsze idzie za nim pełna analiza. */
+    suspend fun quickInfo(url: String): MediaInfo = withContext(Dispatchers.IO) {
         Engine.awaitReady()
-        try {
-            runInfo(url, null, ignoreNoFormats = false)
-        } catch (e: Throwable) {
-            if (!isFormatError(e)) throw e
-            // Domyślni klienci nie dali formatów: próbujemy innych, a w ostateczności
-            // pokazujemy chociaż informacje o filmie (np. do pobrania okładki).
-            try {
-                runInfo(url, FALLBACK_CLIENTS, ignoreNoFormats = false)
-            } catch (e2: Throwable) {
-                if (!isFormatError(e2)) throw e2
-                runInfo(url, FALLBACK_CLIENTS, ignoreNoFormats = true)
-            }
-        }
+        val info = runInfo(url, null, ignoreNoFormats = false, quick = true, light = true, label = "quick")
+        require(info.sizeByHeight.isNotEmpty() || info.audioSize != null) { "quick: no formats" }
+        info
     }
 
-    private fun runInfo(url: String, client: String?, ignoreNoFormats: Boolean): MediaInfo {
+    suspend fun fetchInfo(url: String, useWorker: Boolean = true): MediaInfo = withContext(Dispatchers.IO) {
+        Engine.awaitReady()
+        val light = Settings.current.lightAnalysis
+        var complete = true
+        val info = try {
+            runInfo(url, null, ignoreNoFormats = false, light = light, useWorker = useWorker)
+        } catch (e: Throwable) {
+            if (!isFormatError(e)) throw e
+            // domyślni nic nie dali -> inni klienci (już bez skrótów, live potrzebuje HLS),
+            // a na koniec chociaż info o filmie (np. żeby dało się pobrać okładkę)
+            try {
+                runInfo(url, FALLBACK_CLIENTS, ignoreNoFormats = false, useWorker = useWorker)
+            } catch (e2: Throwable) {
+                if (!isFormatError(e2)) throw e2
+                complete = false
+                runInfo(url, FALLBACK_CLIENTS, ignoreNoFormats = true, useWorker = useWorker)
+            }
+        }
+        if (complete) InfoCache.put(url, info)
+        info
+    }
+
+    private suspend fun runInfo(
+        url: String,
+        client: String?,
+        ignoreNoFormats: Boolean,
+        quick: Boolean = false,
+        light: Boolean = false,
+        useWorker: Boolean = true,
+        label: String = "info",
+    ): MediaInfo {
         val collection = Links.isCollection(url)
-        val req = YoutubeDLRequest(url).common(clientOverride = client).apply {
+        val req = YoutubeDLRequest(url).common(url, clientOverride = client, quick = quick, light = light).apply {
             addOption("-J")
-            if (collection) addOption("--flat-playlist") else addOption("--no-playlist")
+            when {
+                // inne strony: silnik sam wie co jest listą, a płaska lista nie rusza pojedynczych filmów
+                !Sites.isYouTube(url) -> {
+                    addOption("--flat-playlist")
+                    addOption("--no-playlist")
+                }
+                collection -> addOption("--flat-playlist")
+                else -> addOption("--no-playlist")
+            }
             if (ignoreNoFormats) addOption("--ignore-no-formats-error")
         }
-        return parseInfo(jsonOut(YoutubeDL.getInstance().execute(req).out), url)
+        val text = jsonText(exec(req, label, useWorker))
+        val o = JSONObject(text)
+        val info = parseInfo(o, url)
+        val hasFormats = (o.optJSONArray("formats")?.length() ?: 0) > 0
+        // pojedynczy film z formatami -> zapisuję, pobieranie ruszy bez drugiej analizy
+        if (!collection && !ignoreNoFormats && !info.isLive && hasFormats) {
+            PreparedInfo.save(url, text)
+        }
+        return info
     }
 
     data class StreamInfo(val video: String, val audio: String?, val userAgent: String?)
@@ -124,27 +253,27 @@ object YtDlp {
         val items: List<SearchItem>,
     )
 
-    /** Najnowsze filmy kanału (adres kanału albo dowolnego filmu z tego kanału). */
+    /** ostatnie filmy kanału (link do kanału albo do dowolnego filmu z niego) */
     suspend fun channelFeed(url: String, limit: Int = 15): ChannelFeed = withContext(Dispatchers.IO) {
         Engine.awaitReady()
         var channelUrl = url
         if (!Links.isChannel(url)) {
-            // Link do filmu: najpierw ustalamy kanał
-            val req = YoutubeDLRequest(url).common().apply {
+            // link do filmu -> najpierw ustalam kanał
+            val req = YoutubeDLRequest(url).common(url).apply {
                 addOption("--no-playlist")
                 addOption("--skip-download")
                 addOption("--print", "%(channel_url)s")
             }
-            channelUrl = YoutubeDL.getInstance().execute(req).out.lines().map { it.trim() }
+            channelUrl = exec(req, "channel").lines().map { it.trim() }
                 .firstOrNull { it.startsWith("http") } ?: error(L.s(R.string.err_no_channel))
         }
         channelUrl = channelUrl.trimEnd('/').removeSuffix("/videos").removeSuffix("/featured")
-        val req = YoutubeDLRequest("$channelUrl/videos").common().apply {
+        val req = YoutubeDLRequest("$channelUrl/videos").common(channelUrl).apply {
             addOption("-J")
             addOption("--flat-playlist")
             addOption("--playlist-end", limit)
         }
-        val o = jsonOut(YoutubeDL.getInstance().execute(req).out)
+        val o = jsonOut(exec(req, "feed"))
         val entries = o.optJSONArray("entries") ?: JSONArray()
         val name = o.str("channel") ?: o.str("uploader") ?: o.str("title")?.substringBefore(" - ") ?: channelUrl
         var avatar: String? = null
@@ -181,11 +310,11 @@ object YtDlp {
         ChannelFeed(channelUrl, name, avatar, items)
     }
 
-    /** Strumień do oglądania online: jeden plik albo osobno obraz i dźwięk. */
+    /** strumień do oglądania online: jeden plik albo osobno obraz + dźwięk */
     suspend fun streamInfo(url: String): StreamInfo = withContext(Dispatchers.IO) {
         Engine.awaitReady()
-        fun run(client: String?): StreamInfo {
-            val req = YoutubeDLRequest(url).common(clientOverride = client).apply {
+        suspend fun run(client: String?): StreamInfo {
+            val req = YoutubeDLRequest(url).common(url, clientOverride = client).apply {
                 addOption("--no-playlist")
                 addOption(
                     "-f",
@@ -194,7 +323,7 @@ object YtDlp {
                 addOption("-S", "vcodec:h264,acodec:aac")
                 addOption("-J")
             }
-            val o = jsonOut(YoutubeDL.getInstance().execute(req).out)
+            val o = jsonOut(exec(req, "stream"))
             val req2 = o.optJSONArray("requested_formats")
             fun ua(f: JSONObject?) = f?.optJSONObject("http_headers")?.str("User-Agent")
             if (req2 != null && req2.length() >= 2) {
@@ -243,34 +372,48 @@ object YtDlp {
         }
 
         val formats = o.optJSONArray("formats") ?: JSONArray()
-        val videoSize = HashMap<Int, Long>()
-        val fps = HashMap<Int, Int>()
+        // vcodec/acodec: "none" = brak ścieżki, null = nieznany (częste przy HLS z innych stron)
+        fun codec(f: JSONObject, k: String): String? = if (f.isNull(k)) null else f.optString(k).ifBlank { null }
         var audioSize: Long? = null
         var maxAbr = 0
         for (i in 0 until formats.length()) {
             val f = formats.optJSONObject(i) ?: continue
-            val vcodec = f.str("vcodec") ?: "none"
-            val acodec = f.str("acodec") ?: "none"
+            if (codec(f, "vcodec") != "none") continue
+            val ac = codec(f, "acodec")
+            if (ac == "none") continue
+            val abr = f.optDouble("abr", 0.0).toInt()
+            if (abr > maxAbr) maxAbr = abr
             val size = f.num("filesize") ?: f.num("filesize_approx")
-            if (vcodec != "none") {
-                val w = f.optInt("width", 0)
-                val h = f.optInt("height", 0)
-                if (h <= 0) continue
-                val p = if (w > 0) min(w, h) else h
-                if (p < 144) continue
-                val key = normalizeHeight(p)
-                if (size != null) videoSize[key] = max(videoSize[key] ?: 0L, size) else videoSize.putIfAbsent(key, 0L)
-                val fr = f.optDouble("fps", 0.0).toInt()
-                fps[key] = max(fps[key] ?: 0, fr)
-            } else if (acodec != "none") {
-                val abr = f.optDouble("abr", 0.0).toInt()
-                if (abr > maxAbr) maxAbr = abr
-                if (size != null) audioSize = max(audioSize ?: 0L, size)
-            }
+            if (size != null) audioSize = max(audioSize ?: 0L, size)
         }
-        val heights = videoSize.keys.sortedDescending().ifEmpty { listOf(720, 480, 360) }
-        val withAudio = videoSize.mapValues { (_, v) -> if (v > 0) v + (audioSize ?: 0L) else 0L }
-            .filterValues { it > 0 }
+        val videoSize = HashMap<Int, Long>()
+        val fps = HashMap<Int, Int>()
+        for (i in 0 until formats.length()) {
+            val f = formats.optJSONObject(i) ?: continue
+            val vc = codec(f, "vcodec")
+            val ac = codec(f, "acodec")
+            val w = f.optInt("width", 0)
+            val h = f.optInt("height", 0)
+            val isVideo = vc != "none" && (vc != null || h > 0)
+            if (!isVideo || h <= 0) continue
+            val p = if (w > 0) min(w, h) else h
+            if (p < 144) continue
+            val key = normalizeHeight(p)
+            // plik z obrazem i dźwiękiem (częste na innych stronach) nie potrzebuje doliczania audio
+            val size = (f.num("filesize") ?: f.num("filesize_approx"))
+                ?.let { if (ac == "none") it + (audioSize ?: 0L) else it }
+            if (size != null) videoSize[key] = max(videoSize[key] ?: 0L, size) else videoSize.putIfAbsent(key, 0L)
+            val fr = f.optDouble("fps", 0.0).toInt()
+            fps[key] = max(fps[key] ?: 0, fr)
+        }
+        // YT zawsze ma jakości, a gdy inna strona nie podaje wysokości, zostaje jedna opcja "najlepsza"
+        val heights = videoSize.keys.sortedDescending().ifEmpty {
+            if (Sites.isYouTube(url)) listOf(720, 480, 360) else emptyList()
+        }
+        val withAudio = videoSize.filterValues { it > 0 }
+        val hasVideo = formats.length() == 0 || (0 until formats.length()).any { i ->
+            formats.optJSONObject(i)?.let { codec(it, "vcodec") != "none" } == true
+        }
         val subs = o.optJSONObject("subtitles")
 
         return MediaInfo(
@@ -294,10 +437,11 @@ object YtDlp {
             album = o.str("album"),
             channelUrl = o.str("channel_url") ?: o.str("uploader_url"),
             channelName = o.str("channel") ?: o.str("uploader"),
+            hasVideo = hasVideo,
         )
     }
 
-    private fun normalizeHeight(p: Int): Int {
+    internal fun normalizeHeight(p: Int): Int {
         val ladder = intArrayOf(4320, 2160, 1440, 1080, 720, 480, 360, 240, 144)
         return ladder.firstOrNull { p >= it * 0.92 } ?: p
     }
@@ -315,15 +459,20 @@ object YtDlp {
         return best
     }
 
-    /** Buduje polecenie yt-dlp dla zadania pobierania. */
+    /** polecenie yt-dlp dla zadania */
     fun buildDownload(
         task: DownloadTask,
         outDir: File,
         s: AppSettings,
         clientOverride: String? = null,
+        prepared: PreparedInfo.Prepared? = null,
+        quickClient: Boolean = false,
     ): YoutubeDLRequest {
         val spec = task.spec
-        val req = YoutubeDLRequest(task.url).common(s, clientOverride)
+        // z zapisanym wynikiem bez URLa, silnik bierze wszystko z pliku
+        val req = (if (prepared != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(task.url))
+            .common(task.url, s, if (quickClient) QUICK_CLIENT else clientOverride)
+        if (prepared != null) req.addOption("--load-info-json", prepared.file.absolutePath)
         val template = if (spec.playlist) "%(playlist_index)03d - %(title).110B [%(id)s].%(ext)s"
         else "%(title).120B [%(id)s].%(ext)s"
         req.addOption("-o", File(outDir, template).absolutePath)
@@ -335,19 +484,21 @@ object YtDlp {
         req.addOption("--fragment-retries", 10)
         if (spec.playlist) req.addOption("--ignore-errors")
         if (spec.hasClip && spec.kind != DownloadKind.THUMBNAIL) {
-            // Wycinanie fragmentu: pobierany jest tylko wybrany zakres, cięcie dokładne co do klatki
+            // fragment: pobiera tylko zakres, cięcie co do klatki
             req.addOption("--download-sections", "*${spec.clipStart}-${spec.clipEnd}")
-            req.addOption("--force-keyframes-at-cuts")
+            // szybkie cięcie bez przekodowania, granice na keyframe'ach
+            if (!s.fastClip) req.addOption("--force-keyframes-at-cuts")
         }
 
         when (spec.kind) {
             DownloadKind.VIDEO -> {
-                req.addOption("-f", "bv*+ba/b/bv*+ba*/bv*")
-                val sort = buildString {
-                    append("res:${spec.height}")
-                    if (s.preferH264) append(",vcodec:h264,acodec:aac")
-                }
-                req.addOption("-S", sort)
+                // konkretne formaty z analizy jak są, a jak nie to zwykły wybór
+                req.addOption("-f", (prepared?.formatSelector?.let { "$it/" } ?: "") + "bv*+ba/b/bv*+ba*/bv*")
+                val sort = listOfNotNull(
+                    spec.height.takeIf { it > 0 }?.let { "res:$it" },
+                    "vcodec:h264,acodec:aac".takeIf { s.preferH264 },
+                ).joinToString(",")
+                if (sort.isNotEmpty()) req.addOption("-S", sort)
                 req.addOption("--merge-output-format", spec.container)
                 if (s.embedThumbnail) req.addOption("--embed-thumbnail")
                 if (s.embedMetadata) req.addOption("--embed-metadata")

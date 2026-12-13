@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
+import android.view.WindowManager
 import android.view.animation.AnticipateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -20,9 +21,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.slaytercitytv.slaytube.R
+import com.slaytercitytv.slaytube.data.Settings
 import com.slaytercitytv.slaytube.engine.Engine
 import com.slaytercitytv.slaytube.ui.theme.LocalLightTheme
 import com.slaytercitytv.slaytube.ui.theme.SlayTheme
@@ -43,7 +46,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Ekran powitalny: kryształowe logo na ciemnym tle, znika po starcie silnika (najwyżej 1,2 s)
+        // splash: kryształ na ciemnym tle, znika po starcie silnika (max 1,2 s)
         val splash = installSplashScreen()
         val started = SystemClock.uptimeMillis()
         splash.setKeepOnScreenCondition {
@@ -79,16 +82,28 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             SlayTheme {
-                // Ikony paska stanu dopasowane do motywu
+                // ikony status bara pod motyw
                 val light = LocalLightTheme.current
                 LaunchedEffect(light) {
                     val style = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                     else SystemBarStyle.dark(Color.TRANSPARENT)
                     enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 }
+                // flaga działa tylko dla widocznego okna, więc w tle ekran i tak zgaśnie
+                val keepOn = Settings.state.collectAsState().value.keepScreenOn
+                LaunchedEffect(keepOn) {
+                    if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
                 AppRoot(vm)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // rozgrzewam silnik, żeby pierwsza analiza po powrocie była szybka
+        com.slaytercitytv.slaytube.engine.EngineHost.warmUp()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -114,7 +129,7 @@ class MainActivity : ComponentActivity() {
                 vm.openSheet(url)
             }
             ACTION_PASTE_DOWNLOAD -> {
-                // Schowek można odczytać dopiero, gdy okno ma fokus
+                // schowek dopiero jak okno ma focus
                 vm.tab = TAB_HOME
                 pendingPaste = true
                 if (hasWindowFocus()) consumePaste()

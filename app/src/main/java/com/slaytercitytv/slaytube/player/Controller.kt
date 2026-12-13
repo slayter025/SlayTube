@@ -9,7 +9,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Łączy się z serwisem odtwarzania (np. z widżetu), wykonuje polecenie i się rozłącza. */
+/** łączy się z serwisem (np. z widżetu), wysyła polecenie i rozłącza */
 suspend fun <T> withController(context: Context, block: (MediaController) -> T): T {
     val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
     val future = MediaController.Builder(context, token).buildAsync()

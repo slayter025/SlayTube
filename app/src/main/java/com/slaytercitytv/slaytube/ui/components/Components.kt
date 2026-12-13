@@ -142,7 +142,7 @@ fun Thumbnail(
     }
 }
 
-/** Pasek postępu z gradientem; progress == null -> animacja nieokreślona. */
+/** pasek z gradientem, null = nieokreślony */
 @Composable
 fun GradientProgress(progress: Float?, modifier: Modifier = Modifier, height: Dp = 6.dp) {
     val shape = RoundedCornerShape(height)
@@ -269,23 +269,38 @@ fun Shimmer(modifier: Modifier = Modifier, corner: Dp = 12.dp) {
 }
 
 @Composable
-fun ErrorCard(message: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
+fun ErrorCard(
+    message: String,
+    modifier: Modifier = Modifier,
+    onRetry: (() -> Unit)? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
-            Spacer(Modifier.width(12.dp))
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.weight(1f)
-            )
-            if (onRetry != null) {
-                TextButton(onClick = onRetry) { Text(L.s(R.string.retry)) }
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.weight(1f)
+                )
+                if (onRetry != null && onAction == null) {
+                    TextButton(onClick = onRetry) { Text(L.s(R.string.retry)) }
+                }
+            }
+            // z akcją (np. Zaloguj) przyciski idą pod tekst, żeby nie ściskać komunikatu
+            if (onAction != null && actionLabel != null) {
+                Row(Modifier.align(Alignment.End)) {
+                    if (onRetry != null) TextButton(onClick = onRetry) { Text(L.s(R.string.retry)) }
+                    TextButton(onClick = onAction) { Text(actionLabel) }
+                }
             }
         }
     }
@@ -315,7 +330,7 @@ fun StatusDot(color: Color, modifier: Modifier = Modifier) {
 }
 
 
-/** Logo aplikacji (kryształ) w kształcie zaokrąglonego kwadratu, jak ikona na pulpicie. */
+/** logo (kryształ) jako zaokrąglony kwadrat, jak ikona */
 @Composable
 fun AppLogo(modifier: Modifier = Modifier, size: Dp = 40.dp) {
     Box(
