@@ -431,7 +431,7 @@
     <string name="licenses_title">Licencias de código abierto</string>
     <string name="licenses_short">Licencias</string>
     <string name="licenses_settings_sub">Componentes con los que se creó SlayTube</string>
-    <string name="licenses_sub">SlayTube es software libre creado sobre estos proyectos. ¡Gracias a sus autores!</string>
+    <string name="licenses_sub">SlayTube es software completamente gratuito y de código abierto creado sobre estos proyectos. ¡Gracias a sus autores!</string>
     <string name="licenses_footer">Toca un componente para abrir su web y el texto completo de la licencia. El código fuente de SlayTube está en GitHub bajo GPL-3.0.</string>
     <string name="oss_use_app">Esta app</string>
     <string name="oss_use_engine">El motor: análisis y descarga de vídeos</string>
@@ -575,4 +575,34 @@
         <item quantity="many">%d elementos</item>
         <item quantity="other">%d elementos</item>
     </plurals>
+    <string name="clear_list_title">¿Borrar la lista?</string>
+    <string name="clear_list_text">Los elementos descargados y fallidos desaparecerán de esta lista y de la Biblioteca. Los archivos se quedan en tu teléfono.</string>
+    <string name="clear_list_confirm">Borrar</string>
+    <string name="nav_anim">Animación de la barra inferior</string>
+    <string name="nav_anim_sub">Cómo se mueve la barra al cambiar de pestaña</string>
+    <string name="nav_anim_notch">Muesca con bola flotante</string>
+    <string name="nav_anim_wave">Ola con relieve</string>
+    <string name="nav_anim_pill">Píldora elástica</string>
+    <string name="nav_anim_line">Línea elástica con rebote</string>
+    <string name="nav_anim_on">Animaciones de la barra inferior</string>
+    <string name="nav_anim_on_sub">Desactívalo para cambiar de pestaña al instante, sin movimiento</string>
+    <string name="nav_anim_notch_short">Bola</string>
+    <string name="nav_anim_wave_short">Ola</string>
+    <string name="nav_anim_pill_short">Píldora</string>
+    <string name="nav_anim_line_short">Línea</string>
+    <!-- przykładowe dane w podglądzie widżetów -->
+    <string name="wp_song">Conducción nocturna</string>
+    <string name="wp_progress_title">Descargando: 2</string>
+    <string name="wp_dl1">Lo-fi para estudiar, 1 hora</string>
+    <string name="wp_dl1_status" formatted="false">64% • 3,2 MB/s</string>
+    <string name="wp_dl2">Las mejores jugadas de la temporada</string>
+    <string name="wp_dl2_status" formatted="false">28% • 1,8 MB/s</string>
+    <string name="wp_feed1">Primeras impresiones del nuevo juego</string>
+    <string name="wp_feed2">10 trucos que debes conocer</string>
+    <string name="wp_feed3">En directo desde la gran final</string>
+    <string name="wp_stats_week">Esta semana: 12 archivos, 1,4 GB</string>
+    <string name="wp_stats_all">Total: 86 archivos, 9,8 GB</string>
+    <string name="wp_stats_free">Libre: 41 GB de 128 GB</string>
+    <string name="intro_anim">Animación de bienvenida</string>
+    <string name="intro_anim_sub">Animación del logo al abrir la app</string>
 </resources>

@@ -431,7 +431,7 @@
     <string name="licenses_title">Licencje open source</string>
     <string name="licenses_short">Licencje</string>
     <string name="licenses_settings_sub">Komponenty, na których zbudowano SlayTube</string>
-    <string name="licenses_sub">SlayTube to wolne oprogramowanie zbudowane na tych projektach. Dziękuję ich autorom!</string>
+    <string name="licenses_sub">SlayTube to całkowicie darmowe i otwarte oprogramowanie zbudowane na tych projektach. Dziękuję ich autorom!</string>
     <string name="licenses_footer">Dotknij komponentu, aby otworzyć jego stronę i pełną treść licencji. Kod źródłowy SlayTube jest dostępny na GitHubie na licencji GPL-3.0.</string>
     <string name="oss_use_app">Ta aplikacja</string>
     <string name="oss_use_engine">Silnik: analiza i pobieranie filmów</string>
@@ -583,4 +583,34 @@
         <item quantity="many">%d pozycji</item>
         <item quantity="other">%d pozycji</item>
     </plurals>
+    <string name="clear_list_title">Wyczyścić listę?</string>
+    <string name="clear_list_text">Pobrane i nieudane pozycje znikną z tej listy i z Biblioteki. Same pliki zostaną w telefonie.</string>
+    <string name="clear_list_confirm">Wyczyść</string>
+    <string name="nav_anim">Animacja paska dolnego</string>
+    <string name="nav_anim_sub">Jak pasek porusza się przy zmianie karty</string>
+    <string name="nav_anim_notch">Wcięcie z pływającą kulką</string>
+    <string name="nav_anim_wave">Fala z wypukłością</string>
+    <string name="nav_anim_pill">Rozciągana pigułka</string>
+    <string name="nav_anim_line">Gumowa kreska z podskokiem</string>
+    <string name="nav_anim_on">Animacje paska dolnego</string>
+    <string name="nav_anim_on_sub">Wyłącz, żeby karty zmieniały się od razu, bez ruchu</string>
+    <string name="nav_anim_notch_short">Kulka</string>
+    <string name="nav_anim_wave_short">Fala</string>
+    <string name="nav_anim_pill_short">Pigułka</string>
+    <string name="nav_anim_line_short">Kreska</string>
+    <!-- przykładowe dane w podglądzie widżetów -->
+    <string name="wp_song">Nocna jazda</string>
+    <string name="wp_progress_title">Pobieranie: 2</string>
+    <string name="wp_dl1">Lo-fi do nauki, 1 godzina</string>
+    <string name="wp_dl1_status" formatted="false">64% • 3,2 MB/s</string>
+    <string name="wp_dl2">Najlepsze akcje sezonu</string>
+    <string name="wp_dl2_status" formatted="false">28% • 1,8 MB/s</string>
+    <string name="wp_feed1">Pierwsze wrażenia z nowej gry</string>
+    <string name="wp_feed2">10 trików, które musisz znać</string>
+    <string name="wp_feed3">Relacja na żywo z finału</string>
+    <string name="wp_stats_week">W tym tygodniu: 12 plików, 1,4 GB</string>
+    <string name="wp_stats_all">Łącznie: 86 plików, 9,8 GB</string>
+    <string name="wp_stats_free">Wolne: 41 GB z 128 GB</string>
+    <string name="intro_anim">Animacja powitania</string>
+    <string name="intro_anim_sub">Animacja logo przy uruchamianiu aplikacji</string>
 </resources>

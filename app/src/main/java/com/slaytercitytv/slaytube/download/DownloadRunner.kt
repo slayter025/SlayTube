@@ -226,8 +226,7 @@ object DownloadRunner {
             t.count = it.groupValues[2].toIntOrNull() ?: 1
         }
         val postTag = postTags.entries.firstOrNull { line.startsWith(it.key) }
-        // miniatura do osadzenia leci PRZED plikiem, więc to jeszcze nie przetwarzanie
-        // (inaczej "Pobieranie miniatury" wisiało do końca przy fragmentach)
+        // miniatura do osadzenia leci przed plikiem, to jeszcze nie przetwarzanie
         val preThumb = postTag != null && postTag.key.startsWith("[info]") && !t.thumbOnly && t.downloadEnd == 0L
         val post = postTag?.takeIf { !preThumb }?.value?.let { L.s(it) }
         // fragment idzie bez procentów -> osobny napis i pasek bez wartości

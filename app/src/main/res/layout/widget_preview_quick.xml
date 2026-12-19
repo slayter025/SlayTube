@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:background="@drawable/wp_bg_pill" android:padding="6dp">
+    <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_w_link" android:tint="#FFFF2E63" android:layout_marginStart="8dp"/>
+    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginStart="8dp" android:text="@string/widget_paste_hint" android:textSize="13sp"
+        android:textColor="#FFA3A3B5" android:maxLines="1" android:ellipsize="end" />
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="40dp" android:orientation="horizontal"
+        android:gravity="center_vertical" android:background="@drawable/wp_pink_r20"
+        android:paddingStart="14dp" android:paddingEnd="14dp">
+        <ImageView android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_w_download" android:tint="#FFFFFFFF" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/action_download" android:textSize="13sp" android:textColor="#FFFFFFFF" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:layout_marginStart="4dp"/>
+    </LinearLayout>
+</LinearLayout>

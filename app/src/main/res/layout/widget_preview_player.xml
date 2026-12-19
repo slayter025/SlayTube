@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:background="@drawable/wp_bg" android:padding="10dp">
+    <FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/wp_art">
+        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_w_music" android:tint="#FFFFFFFF" android:layout_gravity="center"/>
+    </FrameLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:orientation="vertical" android:layout_marginStart="10dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/wp_song" android:textSize="13sp" android:textColor="#FFFFFFFF" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/wp_artist" android:textSize="12sp" android:textColor="#FFA3A3B5" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="34dp" android:layout_height="34dp" android:background="@drawable/wp_circle_card" android:layout_marginStart="0dp">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_w_prev" android:tint="#FFFFFFFF" android:layout_gravity="center"/>
+        </FrameLayout>
+    <FrameLayout android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/wp_circle_pink" android:layout_marginStart="6dp">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_w_pause" android:tint="#FFFFFFFF" android:layout_gravity="center"/>
+        </FrameLayout>
+    <FrameLayout android:layout_width="34dp" android:layout_height="34dp" android:background="@drawable/wp_circle_card" android:layout_marginStart="6dp">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_w_next" android:tint="#FFFFFFFF" android:layout_gravity="center"/>
+        </FrameLayout>
+</LinearLayout>

@@ -101,6 +101,7 @@ fun DownloadsScreen(vm: MainViewModel) {
     val scheduled = tasks.filter { it.status == TaskStatus.SCHEDULED }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var toDelete by remember { mutableStateOf<DownloadTask?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
     val shown = done.filter {
         when (filter) {
             1 -> it.spec.kind == DownloadKind.VIDEO
@@ -127,7 +128,7 @@ fun DownloadsScreen(vm: MainViewModel) {
                     )
                 }
                 if (done.isNotEmpty() || failed.isNotEmpty()) {
-                    IconButton(onClick = { DownloadStore.clearFinished() }) {
+                    IconButton(onClick = { confirmClear = true }) {
                         Icon(Icons.Rounded.DeleteSweep, L.s(R.string.cd_clear_list))
                     }
                 }
@@ -205,6 +206,21 @@ fun DownloadsScreen(vm: MainViewModel) {
         if (active.isEmpty() && done.isEmpty() && failed.isEmpty() && scheduled.isEmpty()) {
             item(key = "empty") { EmptyState(onExplore = { vm.tab = 0 }) }
         }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(L.s(R.string.clear_list_title)) },
+            text = { Text(L.s(R.string.clear_list_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    DownloadStore.clearFinished()
+                    confirmClear = false
+                }) { Text(L.s(R.string.clear_list_confirm), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(L.s(R.string.cancel)) } },
+        )
     }
 
     toDelete?.let { t ->

@@ -55,6 +55,10 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.MotionPhotosOn
+import com.slaytercitytv.slaytube.ui.components.NavAnim
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
@@ -260,6 +264,35 @@ fun SettingsScreen(vm: MainViewModel) {
                         listOf("bottom" to L.s(R.string.nav_style_bottom), "drawer" to L.s(R.string.nav_style_drawer)),
                         s.navStyle
                     ) { v -> Settings.update { it.copy(navStyle = v) } }
+                }
+                if (s.navStyle != "drawer") {
+                    val animNames = mapOf(
+                        NavAnim.NOTCH to L.s(R.string.nav_anim_notch),
+                        NavAnim.WAVE to L.s(R.string.nav_anim_wave),
+                        NavAnim.PILL to L.s(R.string.nav_anim_pill),
+                        NavAnim.LINE to L.s(R.string.nav_anim_line),
+                    )
+                    ChoiceRow(
+                        Icons.Rounded.Animation, L.s(R.string.nav_anim),
+                        // w wierszu krótka nazwa, pełna tylko w oknie wyboru, inaczej tytuł się zawija
+                        L.s(when (s.navAnim) {
+                            NavAnim.WAVE -> R.string.nav_anim_wave_short
+                            NavAnim.PILL -> R.string.nav_anim_pill_short
+                            NavAnim.LINE -> R.string.nav_anim_line_short
+                            else -> R.string.nav_anim_notch_short
+                        }),
+                        L.s(R.string.nav_anim_sub),
+                    ) {
+                        choice = Choice(L.s(R.string.nav_anim), NavAnim.all.map { it to animNames.getValue(it) }, s.navAnim) { v ->
+                            Settings.update { it.copy(navAnim = v) }
+                        }
+                    }
+                    SwitchRow(Icons.Rounded.MotionPhotosOn, L.s(R.string.nav_anim_on), L.s(R.string.nav_anim_on_sub), s.navAnimEnabled) { v ->
+                        Settings.update { it.copy(navAnimEnabled = v) }
+                    }
+                }
+                SwitchRow(Icons.Rounded.AutoAwesome, L.s(R.string.intro_anim), L.s(R.string.intro_anim_sub), s.introAnim) { v ->
+                    Settings.update { it.copy(introAnim = v) }
                 }
                 ChoiceRow(
                     Icons.Rounded.Palette, L.s(R.string.theme),

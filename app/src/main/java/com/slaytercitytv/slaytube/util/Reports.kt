@@ -167,8 +167,7 @@ object Reports {
 
     /**
      * Mail z gotową treścią, długi log jako załącznik.
-     * Każdą apkę pocztową adresuję wprost (setPackage), bo chooser z selektorem mailto
-     * na sporej części telefonów pokazywał pustą listę.
+     * Każdą apkę pocztową adresuję wprost (setPackage), chooser z selektorem mailto bywa pusty.
      */
     fun sendEmail(context: Context, subject: String, body: String): Boolean {
         val pm = context.packageManager

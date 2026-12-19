@@ -109,10 +109,7 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // zamknięcie z ostatnich aplikacji albo krzyżyk w PiP: jak nic nie gra, kończymy.
-        // pauseAllPlayersAndStopSelf zamiast stop() + stopSelf(), bo Media3 mogła już zawołać
-        // startForegroundService i samo stopSelf() przed startForeground() wywalało apkę
-        // (ForegroundServiceDidNotStartInTimeException na Androidzie 14+)
+        // zamknięcie z ostatnich albo krzyżyk w PiP; samo stopSelf() tu wywala ForegroundServiceDidNotStartInTimeException
         if (!isPlaybackOngoing || !Settings.current.backgroundPlay) {
             pauseAllPlayersAndStopSelf()
         }

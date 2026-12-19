@@ -22,6 +22,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.slaytercitytv.slaytube.R
@@ -46,6 +53,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // animacja powitania tylko przy zwykłym starcie z ikony, nie przy udostępnianiu linku czy z widżetu
+        val animScale = runCatching {
+            android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
+        val showIntro = savedInstanceState == null && Settings.current.introAnim && animScale > 0f &&
+            (intent?.action == null || intent?.action == Intent.ACTION_MAIN) && intent?.getIntExtra(EXTRA_TAB, -1) == -1
         // splash: kryształ na ciemnym tle, znika po starcie silnika (max 1,2 s)
         val splash = installSplashScreen()
         val started = SystemClock.uptimeMillis()
@@ -53,6 +66,11 @@ class MainActivity : ComponentActivity() {
             Engine.state.value == Engine.State.Initializing && SystemClock.uptimeMillis() - started < 1200
         }
         splash.setOnExitAnimationListener { provider ->
+            if (showIntro) {
+                // dalej przejmuje animacja powitania z logo na środku, więc tylko krótkie przenikanie
+                provider.view.animate().alpha(0f).setDuration(180).withEndAction { provider.remove() }.start()
+                return@setOnExitAnimationListener
+            }
             val icon: View? = runCatching { provider.iconView }.getOrNull()
             val root = provider.view
             val set = AnimatorSet()
@@ -95,7 +113,11 @@ class MainActivity : ComponentActivity() {
                     if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
-                AppRoot(vm)
+                var intro by rememberSaveable { mutableStateOf(showIntro) }
+                Box(Modifier.fillMaxSize()) {
+                    AppRoot(vm)
+                    if (intro) IntroOverlay(onDone = { intro = false })
+                }
             }
         }
     }

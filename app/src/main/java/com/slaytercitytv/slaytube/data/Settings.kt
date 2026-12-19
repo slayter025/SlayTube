@@ -41,6 +41,10 @@ data class AppSettings(
     val subsIntervalHours: Int = 6,
     val subsNotify: Boolean = true,
     val navStyle: String = "bottom",
+    /** styl animacji dolnego paska: notch / wave / pill / line */
+    val navAnim: String = "notch",
+    val navAnimEnabled: Boolean = true,
+    val introAnim: Boolean = true,
     val theme: String = "dark",
 )
 
@@ -85,7 +89,7 @@ object Settings {
             fastAnalysis = prefs.getBoolean("fastAnalysis", d.fastAnalysis),
             lightAnalysis = prefs.getBoolean("lightAnalysis", d.lightAnalysis),
             fastClip = prefs.getBoolean("fastClip", d.fastClip),
-            // wyszukiwanie na CDA zostało wycofane, wtedy wracamy do YouTube
+            // nieznane źródło (np. stare "cda") -> youtube
             searchSource = prefs.getString("searchSource", d.searchSource)!!.takeIf { it == "youtube" || it == "soundcloud" } ?: d.searchSource,
             language = prefs.getString("language", d.language)!!,
             keepScreenOn = prefs.getBoolean("keepScreenOn", d.keepScreenOn),
@@ -97,6 +101,9 @@ object Settings {
             subsIntervalHours = prefs.getInt("subsInterval", d.subsIntervalHours),
             subsNotify = prefs.getBoolean("subsNotify", d.subsNotify),
             navStyle = prefs.getString("navStyle", d.navStyle)!!,
+            navAnim = prefs.getString("navAnim", d.navAnim)!!,
+            navAnimEnabled = prefs.getBoolean("navAnimEnabled", d.navAnimEnabled),
+            introAnim = prefs.getBoolean("introAnim", d.introAnim),
             theme = prefs.getString("theme", d.theme)!!,
         )
     }
@@ -136,6 +143,9 @@ object Settings {
             putInt("subsInterval", s.subsIntervalHours)
             putBoolean("subsNotify", s.subsNotify)
             putString("navStyle", s.navStyle)
+            putString("navAnim", s.navAnim)
+            putBoolean("navAnimEnabled", s.navAnimEnabled)
+            putBoolean("introAnim", s.introAnim)
             putString("theme", s.theme)
         }
     }

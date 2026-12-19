@@ -432,7 +432,7 @@
     <string name="licenses_title">Open source licenses</string>
     <string name="licenses_short">Licenses</string>
     <string name="licenses_settings_sub">Components SlayTube is built on</string>
-    <string name="licenses_sub">SlayTube is free software built on these projects. Thank you to their authors!</string>
+    <string name="licenses_sub">SlayTube is completely free and open source software built on these projects. Thank you to their authors!</string>
     <string name="licenses_footer">Tap a component to open its website and full license text. The source code of SlayTube is available on GitHub under GPL-3.0.</string>
     <string name="oss_use_app">This app</string>
     <string name="oss_use_engine">The engine: video analysis and downloading</string>
@@ -568,4 +568,35 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+    <string name="clear_list_title">Clear the list?</string>
+    <string name="clear_list_text">Downloaded and failed items will be removed from this list and from the Library. The files stay on your phone.</string>
+    <string name="clear_list_confirm">Clear</string>
+    <string name="nav_anim">Bottom bar animation</string>
+    <string name="nav_anim_sub">How the bar moves when you switch tabs</string>
+    <string name="nav_anim_notch">Notch with floating ball</string>
+    <string name="nav_anim_wave">Wave with a bump</string>
+    <string name="nav_anim_pill">Stretchy pill</string>
+    <string name="nav_anim_line">Rubber line with a bounce</string>
+    <string name="nav_anim_on">Bottom bar animations</string>
+    <string name="nav_anim_on_sub">Turn off to switch tabs instantly, without motion</string>
+    <string name="nav_anim_notch_short">Ball</string>
+    <string name="nav_anim_wave_short">Wave</string>
+    <string name="nav_anim_pill_short">Pill</string>
+    <string name="nav_anim_line_short">Line</string>
+    <!-- przykładowe dane w podglądzie widżetów -->
+    <string name="wp_song">Night drive</string>
+    <string name="wp_progress_title">Downloading: 2</string>
+    <string name="wp_dl1">Lo-fi to study to, 1 hour</string>
+    <string name="wp_dl1_status" formatted="false">64% • 3.2 MB/s</string>
+    <string name="wp_dl2">Best plays of the season</string>
+    <string name="wp_dl2_status" formatted="false">28% • 1.8 MB/s</string>
+    <string name="wp_feed1">First impressions of the new game</string>
+    <string name="wp_feed2">10 tricks you need to know</string>
+    <string name="wp_feed3">Live from the grand final</string>
+    <string name="wp_stats_week">This week: 12 files, 1.4 GB</string>
+    <string name="wp_stats_all">Total: 86 files, 9.8 GB</string>
+    <string name="wp_stats_free">Free: 41 GB of 128 GB</string>
+    <string name="wp_artist" translatable="false">Slayter City TV</string>
+    <string name="intro_anim">Welcome animation</string>
+    <string name="intro_anim_sub">Logo animation when the app starts</string>
 </resources>

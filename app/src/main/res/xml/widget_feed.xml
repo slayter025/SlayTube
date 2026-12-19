@@ -9,6 +9,6 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/widget_desc_feed"
-    android:previewLayout="@layout/glance_default_loading_layout"
+    android:previewLayout="@layout/widget_preview_feed"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:updatePeriodMillis="3600000" />

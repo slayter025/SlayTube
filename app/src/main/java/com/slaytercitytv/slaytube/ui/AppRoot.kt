@@ -22,15 +22,10 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -49,8 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.slaytercitytv.slaytube.R
@@ -59,6 +52,9 @@ import com.slaytercitytv.slaytube.data.Settings
 import com.slaytercitytv.slaytube.data.SubscriptionStore
 import com.slaytercitytv.slaytube.data.SupportPrompt
 import com.slaytercitytv.slaytube.ui.browser.BrowserScreen
+import com.slaytercitytv.slaytube.ui.components.SlayBottomBar
+import com.slaytercitytv.slaytube.ui.components.slayBottomBarOverhang
+import androidx.compose.foundation.layout.PaddingValues
 import com.slaytercitytv.slaytube.ui.feed.FeedScreen
 import com.slaytercitytv.slaytube.ui.home.HomeScreen
 import com.slaytercitytv.slaytube.ui.library.LibraryScreen
@@ -131,48 +127,19 @@ fun AppRoot(vm: MainViewModel) {
             }
         },
         bottomBar = {
-            if (!drawerMode) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-                destinations().forEachIndexed { index, d ->
-                    NavigationBarItem(
-                        selected = vm.tab == index,
-                        onClick = { vm.tab = index },
-                        icon = {
-                            val badge = dests[index].badge
-                            if (badge > 0) {
-                                BadgedBox(badge = {
-                                    Badge(containerColor = dests[index].badgeColor) {
-                                        Text(if (badge > 99) "99+" else "$badge")
-                                    }
-                                }) { Icon(d.icon, d.label) }
-                            } else {
-                                Icon(d.icon, d.label)
-                            }
-                        },
-                        label = {
-                            Text(
-                                d.label,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                fontWeight = if (vm.tab == index) FontWeight.Bold else FontWeight.Normal
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color.White,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            indicatorColor = MaterialTheme.colorScheme.primary,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
-                }
-            }
+            if (!drawerMode) SlayBottomBar(dests, vm.tab, onSelect = { vm.tab = it }, style = settings.navAnim, animate = settings.navAnimEnabled)
         },
     ) { padding ->
+      // pas nad paskiem, w którym wystaje kulka, jest przezroczysty, więc treść idzie aż pod niego
+      val contentPadding = if (drawerMode) padding else PaddingValues(
+          top = padding.calculateTopPadding(),
+          bottom = (padding.calculateBottomPadding() - slayBottomBarOverhang(settings.navAnim)).coerceAtLeast(0.dp),
+      )
       Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(contentPadding)
         ) {
             // przeglądarka zostaje w pamięci, inaczej gubi stronę przy zmianie zakładki
             if (browserOpened) {

@@ -13,8 +13,8 @@ android {
         applicationId = "com.slaytercitytv.slaytube"
         minSdk = 29
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.2"
+        versionCode = 6
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
