@@ -6,9 +6,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import androidx.core.content.FileProvider
 import com.slaytercitytv.slaytube.R
+import com.slaytercitytv.slaytube.data.Network
 import com.slaytercitytv.slaytube.data.Settings
 import com.slaytercitytv.slaytube.engine.Engine
 import java.io.File
@@ -144,9 +147,34 @@ object Reports {
         appendLine("SlayTube ${AppConfig.versionName(context)} (${AppConfig.versionCode(context)}) • engine $engine")
         appendLine("${Build.MANUFACTURER} ${Build.MODEL} • Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) • ${Build.SUPPORTED_ABIS.firstOrNull()}")
         appendLine("lang=${s.language.ifBlank { Locale.getDefault().language }} theme=${s.theme} menu=${s.navStyle} wifiOnly=${s.wifiOnly}")
+        appendLine(netInfo(context))
         r.format?.let { appendLine("Format: $it") }
         if (includeUrl) r.url?.let { appendLine("Link: $it") }
         r.error?.let { appendLine("Error: $it") }
+    }
+
+    /** sieć: proxy z ustawień, typ połączenia, VPN i prywatny DNS (najczęstsze przyczyny odrzuconych połączeń) */
+    private fun netInfo(context: Context): String {
+        val n = Network.current
+        val parts = mutableListOf("proxy=${n.proxyMode}")
+        if (n.country.isNotBlank()) parts += "country=${n.country}"
+        parts += "accounts=${Network.accounts.value.size}"
+        runCatching {
+            val cm = context.getSystemService(ConnectivityManager::class.java)
+            val net = cm.activeNetwork
+            val caps = cm.getNetworkCapabilities(net)
+            parts += "net=" + when {
+                caps == null -> "none"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                else -> "other"
+            }
+            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) parts += "vpn=on"
+            val lp = cm.getLinkProperties(net)
+            if (lp?.isPrivateDnsActive == true) parts += "privateDns=" + (lp.privateDnsServerName ?: "auto")
+        }
+        return parts.joinToString(" ")
     }
 
     fun body(context: Context, r: ReportRequest, description: String, includeTech: Boolean, includeUrl: Boolean): String = buildString {

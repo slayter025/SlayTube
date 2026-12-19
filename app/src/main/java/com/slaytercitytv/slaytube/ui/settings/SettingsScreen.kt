@@ -175,6 +175,7 @@ fun SettingsScreen(vm: MainViewModel) {
         when (vm.settingsRequest) {
             "accounts" -> { section = Section.NETWORK; showAccounts = true }
             "proxy" -> { section = Section.NETWORK; showProxy = true }
+            "network" -> section = Section.NETWORK
         }
         vm.settingsRequest = null
     }

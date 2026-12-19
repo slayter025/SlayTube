@@ -135,6 +135,8 @@ fun cleanError(e: Throwable, url: String? = null): String {
         msg.contains("Video unavailable", true) -> L.s(R.string.err_unavailable)
         msg.contains("Unable to resolve host", true) || msg.contains("Failed to resolve", true) ||
             msg.contains("Errno 7", true) -> L.s(R.string.err_offline)
+        // połączenie odrzucone na telefonie albo w sieci: proxy, VPN, bloker reklam, prywatny DNS
+        msg.contains("Connection refused", true) || msg.contains("Errno 111", true) -> L.s(R.string.err_refused)
         msg.contains("Requested format is not available", true) -> L.s(R.string.err_format)
         // inne strony
         msg.contains("Unsupported URL", true) -> L.s(R.string.err_unsupported)

@@ -25,6 +25,8 @@ import com.slaytercitytv.slaytube.ui.player.PlayerActivity
 import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.Links
 import com.slaytercitytv.slaytube.util.cleanError
+import com.slaytercitytv.slaytube.util.ReportRequest
+import com.slaytercitytv.slaytube.util.LastReport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -185,6 +187,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Throwable) {
                 quickJob?.cancel()
+                // błąd analizy też trafia do Ustawienia > Zgłoś problem, z surowym logiem silnika
+                LastReport.save(
+                    getApplication<Application>(),
+                    ReportRequest(
+                        ReportRequest.Kind.DOWNLOAD, error = cleanError(e, url), url = url, format = "analysis",
+                        log = (e.message ?: e.toString()).takeLast(20_000),
+                    ),
+                )
                 current()?.let {
                     // podgląd już jest, więc zostawiam go zamiast pokazywać błąd
                     sheet = if (it.info != null) it.copy(loading = false, refining = false)
@@ -250,7 +260,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val st = YtDlp.streamInfo(s.url)
                 PlayerActivity.startStream(
-                    getApplication(),
+                    getApplication<Application>(),
                     video = st.video,
                     audio = st.audio,
                     userAgent = st.userAgent,

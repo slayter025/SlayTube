@@ -599,4 +599,6 @@
     <string name="wp_artist" translatable="false">Slayter City TV</string>
     <string name="intro_anim">Welcome animation</string>
     <string name="intro_anim_sub">Logo animation when the app starts</string>
+    <string name="err_refused">Something on your phone or network blocked the connection. Most often it\'s an antivirus, an ad blocker (like AdGuard) or a VPN. Add SlayTube to the exceptions in that app or turn it off for a moment, then try again.</string>
+    <string name="fix_network">Network settings</string>
 </resources>

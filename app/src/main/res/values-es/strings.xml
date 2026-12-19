@@ -605,4 +605,6 @@
     <string name="wp_stats_free">Libre: 41 GB de 128 GB</string>
     <string name="intro_anim">Animación de bienvenida</string>
     <string name="intro_anim_sub">Animación del logo al abrir la app</string>
+    <string name="err_refused">Algo en tu teléfono o en tu red ha bloqueado la conexión. Lo más habitual es un antivirus, un bloqueador de anuncios (como AdGuard) o una VPN. Añade SlayTube a las excepciones de esa app o desactívala un momento y vuelve a intentarlo.</string>
+    <string name="fix_network">Ajustes de red</string>
 </resources>

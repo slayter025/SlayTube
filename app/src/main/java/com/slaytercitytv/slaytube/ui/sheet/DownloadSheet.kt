@@ -148,12 +148,15 @@ fun DownloadSheet(
                         val fix = when (err) {
                             L.s(R.string.err_login), L.s(R.string.err_premium) -> "accounts"
                             L.s(R.string.err_geo) -> "proxy"
+                            L.s(R.string.err_refused) -> "network"
                             else -> null
                         }
                         ErrorCard(
                             err,
                             onRetry = onRetry,
-                            actionLabel = fix?.let { L.s(if (it == "accounts") R.string.fix_login else R.string.fix_proxy) },
+                            actionLabel = fix?.let {
+                                L.s(when (it) { "accounts" -> R.string.fix_login; "network" -> R.string.fix_network; else -> R.string.fix_proxy })
+                            },
                             onAction = if (fix != null && onOpenSettings != null) ({ onOpenSettings(fix) }) else null,
                         )
                     }

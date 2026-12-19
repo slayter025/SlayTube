@@ -613,4 +613,6 @@
     <string name="wp_stats_free">Wolne: 41 GB z 128 GB</string>
     <string name="intro_anim">Animacja powitania</string>
     <string name="intro_anim_sub">Animacja logo przy uruchamianiu aplikacji</string>
+    <string name="err_refused">Coś na Twoim telefonie albo w sieci zablokowało połączenie. Najczęściej to antywirus, bloker reklam (np. AdGuard) albo VPN. Dodaj SlayTube do wyjątków w takiej aplikacji albo wyłącz ją na chwilę, a potem spróbuj ponownie.</string>
+    <string name="fix_network">Ustawienia sieci</string>
 </resources>
