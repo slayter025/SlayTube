@@ -20,6 +20,7 @@ class SlayTubeApp : Application() {
         com.slaytercitytv.slaytube.util.CrashReporter.install(this)
         Settings.init(this)
         com.slaytercitytv.slaytube.data.Network.init(this)
+        com.slaytercitytv.slaytube.data.CdaPremium.init(this)
         L.init(this)
         SupportPrompt.init(this)
         DownloadStore.init(this)

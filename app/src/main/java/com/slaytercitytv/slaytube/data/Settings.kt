@@ -45,6 +45,9 @@ data class AppSettings(
     val navAnim: String = "notch",
     val navAnimEnabled: Boolean = true,
     val introAnim: Boolean = true,
+    /** przesyłanie przez Wi-Fi: nazwa w sieci (bez .local) i port */
+    val transferName: String = "slaytube",
+    val transferPort: Int = 8080,
     val theme: String = "dark",
 )
 
@@ -104,6 +107,8 @@ object Settings {
             navAnim = prefs.getString("navAnim", d.navAnim)!!,
             navAnimEnabled = prefs.getBoolean("navAnimEnabled", d.navAnimEnabled),
             introAnim = prefs.getBoolean("introAnim", d.introAnim),
+            transferName = prefs.getString("transferName", d.transferName)!!,
+            transferPort = prefs.getInt("transferPort", d.transferPort),
             theme = prefs.getString("theme", d.theme)!!,
         )
     }
@@ -146,6 +151,8 @@ object Settings {
             putString("navAnim", s.navAnim)
             putBoolean("navAnimEnabled", s.navAnimEnabled)
             putBoolean("introAnim", s.introAnim)
+            putString("transferName", s.transferName)
+            putInt("transferPort", s.transferPort)
             putString("theme", s.theme)
         }
     }

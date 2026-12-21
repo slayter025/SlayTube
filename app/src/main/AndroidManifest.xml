@@ -4,6 +4,18 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 17+: przesyłanie przez Wi-Fi przyjmuje połączenia z komputera w sieci lokalnej -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- ogłaszanie nazwy .local w sieci (mDNS) -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- skanowanie kodu QR z ekranu drugiego telefonu -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- odczyt plików z biblioteki, które Android przypisał wcześniejszej instalacji aplikacji (przesyłanie przez Wi-Fi) -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -69,6 +81,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ui.viewer.ImageViewerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SlayTube" />
         <activity
             android:name=".ui.player.PlayerActivity"
             android:exported="false"

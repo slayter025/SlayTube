@@ -196,7 +196,7 @@ fun DownloadsScreen(vm: MainViewModel) {
                     onPlay = { play(context, t) },
                     onShare = { share(context, t) },
                     onOpenExternal = { openExternal(context, t) },
-                    onSource = { vm.browserRequest = t.url },
+                    onSource = { if (t.url.isNotBlank()) vm.browserRequest = t.url },
                     onDelete = { toDelete = t },
                     onRemove = { DownloadStore.remove(t.id) },
                 )
@@ -461,7 +461,9 @@ private fun EmptyState(onExplore: () -> Unit) {
 private fun play(context: Context, t: DownloadTask) {
     if (t.outputs.isEmpty()) return
     if (t.spec.kind == DownloadKind.THUMBNAIL) {
-        openExternal(context, t)
+        context.startActivity(
+            com.slaytercitytv.slaytube.ui.viewer.ImageViewerActivity.intent(context, t.outputs.map { it.uri }, t.outputs.map { it.mime }, t.title)
+        )
         return
     }
     PlayerActivity.startFiles(

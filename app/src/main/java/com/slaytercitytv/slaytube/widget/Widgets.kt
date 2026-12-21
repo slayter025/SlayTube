@@ -374,8 +374,8 @@ class RecentWidget : GlanceAppWidget() {
     @Composable
     private fun Tile(context: Context, t: DownloadTask, thumb: Bitmap?) {
         val intent = if (t.spec.kind == DownloadKind.THUMBNAIL) {
-            Intent(Intent.ACTION_VIEW).setDataAndType(t.outputs.first().uri.toUri(), t.outputs.first().mime)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            com.slaytercitytv.slaytube.ui.viewer.ImageViewerActivity.intent(context, t.outputs.map { it.uri }, t.outputs.map { it.mime }, t.title)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         } else PlayerActivity.filesIntent(
             context,
             uris = t.outputs.map { it.uri },

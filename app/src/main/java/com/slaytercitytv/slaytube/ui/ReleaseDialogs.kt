@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.slaytercitytv.slaytube.R
+import com.slaytercitytv.slaytube.ui.components.SheetHandle
+import com.slaytercitytv.slaytube.ui.components.SlayBottomSheet
 import com.slaytercitytv.slaytube.ui.components.AppLogo
 import com.slaytercitytv.slaytube.ui.components.GradientButton
 import com.slaytercitytv.slaytube.ui.theme.Brand
@@ -77,19 +79,18 @@ fun UpdateDialog(release: AppRelease, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val state by AppUpdater.state.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(28.dp)
-    Dialog(onDismissRequest = { if (state !is UpdateState.Downloading) onDismiss() }) {
-        // kolor tekstu z motywu, bez tego Dialog daje czarny (niewidoczny na ciemnym)
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+    SlayBottomSheet(onDismiss = onDismiss, dismissable = state !is UpdateState.Downloading) { _ ->
+        run {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .border(1.dp, Brush3, shape)
-                .padding(22.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 22.dp)
                 .animateContentSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            SheetHandle(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(Modifier.height(16.dp))
             AppLogo(size = 64.dp)
             Spacer(Modifier.height(12.dp))
             Text(
@@ -263,18 +264,16 @@ fun ReportDialog(request: ReportRequest, onDismiss: () -> Unit, onToast: (String
     val body = Reports.body(context, request, description, includeTech, includeUrl)
     val shape = RoundedCornerShape(28.dp)
 
-    Dialog(onDismissRequest = close) {
-        // kolor tekstu z motywu, bez tego Dialog daje czarny (niewidoczny na ciemnym)
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+    SlayBottomSheet(onDismiss = close) { _ ->
+        run {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp)
         ) {
+            SheetHandle(Modifier.align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier

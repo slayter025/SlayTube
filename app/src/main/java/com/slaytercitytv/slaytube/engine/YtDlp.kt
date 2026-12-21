@@ -8,6 +8,7 @@ import com.slaytercitytv.slaytube.data.AppSettings
 import com.slaytercitytv.slaytube.data.DownloadKind
 import com.slaytercitytv.slaytube.data.DownloadTask
 import com.slaytercitytv.slaytube.data.MediaInfo
+import com.slaytercitytv.slaytube.data.CdaPremium
 import com.slaytercitytv.slaytube.data.Network
 import com.slaytercitytv.slaytube.data.SearchItem
 import com.slaytercitytv.slaytube.data.Settings
@@ -95,6 +96,11 @@ object YtDlp {
         Network.proxyFor(target)?.let { addOption("--proxy", it) }
         Network.current.country.takeIf { it.isNotBlank() }?.let { addOption("--xff", it) }
         Network.cookiesFor(target)?.let { addOption("--cookies", it.absolutePath) }
+        // CDA Premium: z loginem silnik idzie przez API CDA, token czeka w jego cache
+        if (CdaPremium.handles(target)) CdaPremium.engineCredentials()?.let { (user, pass) ->
+            addOption("--username", user)
+            addOption("--password", pass)
+        }
         return this
     }
 

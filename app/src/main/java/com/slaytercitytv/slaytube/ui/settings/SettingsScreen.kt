@@ -2,7 +2,6 @@ package com.slaytercitytv.slaytube.ui.settings
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -119,6 +118,12 @@ import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.ReportRequest
 import com.slaytercitytv.slaytube.util.findActivity
 import kotlinx.coroutines.launch
+import com.slaytercitytv.slaytube.ui.components.SheetOption
+import com.slaytercitytv.slaytube.ui.components.SlaySheet
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import android.provider.Settings as AndroidSettings
 
 // zakładki zamiast jednej długiej listy
@@ -131,7 +136,13 @@ private enum class Section(val title: Int, val icon: ImageVector) {
     ABOUT(R.string.stab_about, Icons.Rounded.Info),
 }
 
-private class Choice(val title: String, val options: List<Pair<String, String>>, val selected: String, val onPick: (String) -> Unit)
+private class Choice(
+    val title: String,
+    val options: List<Pair<String, String>>,
+    val selected: String,
+    val icon: ImageVector? = null,
+    val onPick: (String) -> Unit,
+)
 
 private val languages = listOf("" to "", "pl" to "Polski", "en" to "English", "es" to "Español")
 
@@ -164,12 +175,11 @@ fun SettingsScreen(vm: MainViewModel) {
     var showLicenses by remember { mutableStateOf(false) }
     val net by Network.state.collectAsStateWithLifecycle()
     val accounts by Network.accounts.collectAsStateWithLifecycle()
+    val cdaPremium by com.slaytercitytv.slaytube.data.CdaPremium.account.collectAsStateWithLifecycle()
     var showAccounts by remember { mutableStateOf(false) }
     var showProxy by remember { mutableStateOf(false) }
     var login by remember { mutableStateOf<LoginPreset?>(null) }
     var section by rememberSaveable { mutableStateOf(Section.GENERAL) }
-    val listState = rememberLazyListState()
-    LaunchedEffect(section) { listState.scrollToItem(0) }
     // otwarcie z panelu pobierania (np. błąd "wymaga zalogowania")
     LaunchedEffect(vm.settingsRequest) {
         when (vm.settingsRequest) {
@@ -188,14 +198,28 @@ fun SettingsScreen(vm: MainViewModel) {
         L.s(R.string.settings_title), style = MaterialTheme.typography.headlineMedium,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp)
     )
-    SectionTabs(section) { section = it }
+    val pager = rememberPagerState(initialPage = section.ordinal) { Section.entries.size }
+    val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
+    // zakładka zmieniona z kodu (np. błąd w panelu pobierania otwiera Sieć) przewija pager
+    LaunchedEffect(section) {
+        if (pager.settledPage != section.ordinal && !pager.isScrollInProgress) pager.animateScrollToPage(section.ordinal)
+    }
+    // po przesunięciu palcem zapamiętuję, gdzie się zatrzymał
+    LaunchedEffect(pager.settledPage) { section = Section.entries[pager.settledPage] }
+    SectionTabs(Section.entries[pager.currentPage]) { pagerScope.launch { pager.animateScrollToPage(it.ordinal) } }
+    // zakładki przesuwane palcem, sąsiednia strona widać już w trakcie ruchu
+    HorizontalPager(
+        state = pager,
+        modifier = Modifier.fillMaxSize(),
+        beyondViewportPageCount = 1,
+    ) { pageIndex ->
+    val page = Section.entries[pageIndex]
     LazyColumn(
         Modifier.fillMaxSize(),
-        state = listState,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (section == Section.ENGINE) item {
+        if (page == Section.ENGINE) item {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,13 +264,14 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        if (section == Section.GENERAL) item {
+        if (page == Section.GENERAL) item {
             Group(L.s(R.string.group_app)) {
                 ChoiceRow(Icons.Rounded.Language, L.s(R.string.language), languageLabel(s.language)) {
                     choice = Choice(
                         L.s(R.string.language),
                         languages.map { (tag, name) -> tag to (if (tag.isBlank()) L.s(R.string.lang_system) else name) },
-                        s.language
+                        s.language,
+                        icon = Icons.Rounded.Language,
                     ) { v ->
                         if (v != Settings.current.language) {
                             Settings.update { it.copy(language = v) }
@@ -263,7 +288,8 @@ fun SettingsScreen(vm: MainViewModel) {
                     choice = Choice(
                         L.s(R.string.nav_style),
                         listOf("bottom" to L.s(R.string.nav_style_bottom), "drawer" to L.s(R.string.nav_style_drawer)),
-                        s.navStyle
+                        s.navStyle,
+                        icon = Icons.Rounded.Menu,
                     ) { v -> Settings.update { it.copy(navStyle = v) } }
                 }
                 if (s.navStyle != "drawer") {
@@ -284,7 +310,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         }),
                         L.s(R.string.nav_anim_sub),
                     ) {
-                        choice = Choice(L.s(R.string.nav_anim), NavAnim.all.map { it to animNames.getValue(it) }, s.navAnim) { v ->
+                        choice = Choice(L.s(R.string.nav_anim), NavAnim.all.map { it to animNames.getValue(it) }, s.navAnim, icon = Icons.Rounded.Animation) { v ->
                             Settings.update { it.copy(navAnim = v) }
                         }
                     }
@@ -302,13 +328,14 @@ fun SettingsScreen(vm: MainViewModel) {
                     choice = Choice(
                         L.s(R.string.theme),
                         listOf("dark" to L.s(R.string.theme_dark), "light" to L.s(R.string.theme_light)),
-                        s.theme
+                        s.theme,
+                        icon = Icons.Rounded.Palette,
                     ) { v -> Settings.update { it.copy(theme = v) } }
                 }
             }
         }
 
-        if (section == Section.GENERAL) item {
+        if (page == Section.GENERAL) item {
             Group(L.s(R.string.group_screen)) {
                 SwitchRow(Icons.Rounded.LightMode, L.s(R.string.keep_screen), L.s(R.string.keep_screen_sub), s.keepScreenOn) { v ->
                     Settings.update { it.copy(keepScreenOn = v) }
@@ -316,11 +343,11 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        if (section == Section.NETWORK) item {
+        if (page == Section.NETWORK) item {
             Group(L.s(R.string.group_network)) {
                 ChoiceRow(
                     Icons.Rounded.AccountCircle, L.s(R.string.accounts_title),
-                    accounts.size.takeIf { it > 0 }?.toString() ?: L.s(R.string.accounts_none),
+                    (accounts.size + if (cdaPremium != null) 1 else 0).takeIf { it > 0 }?.toString() ?: L.s(R.string.accounts_none),
                     L.s(R.string.accounts_sub),
                 ) { showAccounts = true }
                 ChoiceRow(
@@ -333,6 +360,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         L.s(R.string.country_title),
                         (listOf("", "never") + Network.countries).map { it to countryLabel(it) },
                         net.country,
+                        icon = Icons.Rounded.Public,
                     ) { v ->
                         Network.update { it.copy(country = v) }
                         InfoCache.clear()
@@ -341,7 +369,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        if (section == Section.ENGINE) item {
+        if (page == Section.ENGINE) item {
             Group(L.s(R.string.group_engine)) {
                 SwitchRow(Icons.Rounded.Update, L.s(R.string.auto_update), L.s(R.string.auto_update_sub), s.autoUpdate) { v ->
                     Settings.update { it.copy(autoUpdate = v) }
@@ -353,7 +381,7 @@ fun SettingsScreen(vm: MainViewModel) {
                     Icons.Rounded.Tag, L.s(R.string.player_client),
                     playerClients().firstOrNull { it.first == s.playerClient }?.second ?: s.playerClient
                 ) {
-                    choice = Choice(L.s(R.string.player_client), playerClients(), s.playerClient) { v ->
+                    choice = Choice(L.s(R.string.player_client), playerClients(), s.playerClient, icon = Icons.Rounded.Tag) { v ->
                         Settings.update { it.copy(playerClient = v) }
                     }
                 }
@@ -367,24 +395,26 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        if (section == Section.DOWNLOADS) item {
+        if (page == Section.DOWNLOADS) item {
             Group(L.s(R.string.group_defaults)) {
                 ChoiceRow(Icons.Rounded.Layers, L.s(R.string.default_type), kindLabel(s.defaultKind)) {
                     choice = Choice(
                         L.s(R.string.default_type),
                         DownloadKind.entries.map { it.name to kindLabel(it) },
-                        s.defaultKind.name
+                        s.defaultKind.name,
+                        icon = Icons.Rounded.Layers,
                     ) { v -> Settings.update { it.copy(defaultKind = DownloadKind.valueOf(v)) } }
                 }
                 ChoiceRow(Icons.Rounded.HighQuality, L.s(R.string.preferred_quality), Fmt.quality(s.defaultHeight)) {
                     choice = Choice(
                         L.s(R.string.preferred_quality),
                         listOf(4320, 2160, 1440, 1080, 720, 480, 360).map { it.toString() to Fmt.quality(it) },
-                        s.defaultHeight.toString()
+                        s.defaultHeight.toString(),
+                        icon = Icons.Rounded.HighQuality,
                     ) { v -> Settings.update { it.copy(defaultHeight = v.toInt()) } }
                 }
                 ChoiceRow(Icons.Rounded.VideoSettings, L.s(R.string.video_container), s.container.uppercase()) {
-                    choice = Choice(L.s(R.string.video_container), listOf("mp4" to "MP4", "mkv" to "MKV"), s.container) { v ->
+                    choice = Choice(L.s(R.string.video_container), listOf("mp4" to "MP4", "mkv" to "MKV"), s.container, icon = Icons.Rounded.VideoSettings) { v ->
                         Settings.update { it.copy(container = v) }
                     }
                 }
@@ -395,20 +425,22 @@ fun SettingsScreen(vm: MainViewModel) {
                     choice = Choice(
                         L.s(R.string.audio_format),
                         listOf("mp3", "m4a", "opus", "flac", "wav").map { it to it.uppercase() },
-                        s.audioFormat
+                        s.audioFormat,
+                        icon = Icons.Rounded.MusicNote,
                     ) { v -> Settings.update { it.copy(audioFormat = v) } }
                 }
                 ChoiceRow(Icons.Rounded.GraphicEq, L.s(R.string.mp3_bitrate), s.audioQuality.removeSuffix("K") + " kbps") {
                     choice = Choice(
                         L.s(R.string.mp3_bitrate),
                         listOf("320K", "256K", "192K", "128K").map { it to it.removeSuffix("K") + " kbps" },
-                        s.audioQuality
+                        s.audioQuality,
+                        icon = Icons.Rounded.GraphicEq,
                     ) { v -> Settings.update { it.copy(audioQuality = v) } }
                 }
             }
         }
 
-        if (section == Section.DOWNLOADS) item {
+        if (page == Section.DOWNLOADS) item {
             Group(L.s(R.string.group_processing)) {
                 SwitchRow(Icons.Rounded.Photo, L.s(R.string.embed_thumb), L.s(R.string.embed_thumb_sub), s.embedThumbnail) { v ->
                     Settings.update { it.copy(embedThumbnail = v) }
@@ -432,13 +464,14 @@ fun SettingsScreen(vm: MainViewModel) {
                             "pl,en" to L.s(R.string.sl_pl_en), "pl" to L.s(R.string.sl_pl), "en" to L.s(R.string.sl_en),
                             "es,en" to L.s(R.string.sl_es_en), "all" to L.s(R.string.sl_all)
                         ),
-                        s.subLangs
+                        s.subLangs,
+                        icon = Icons.Rounded.Subtitles,
                     ) { v -> Settings.update { it.copy(subLangs = v) } }
                 }
             }
         }
 
-        if (section == Section.GENERAL) item {
+        if (page == Section.GENERAL) item {
             Group(L.s(R.string.group_player)) {
                 SwitchRow(Icons.Rounded.PictureInPictureAlt, L.s(R.string.pip), L.s(R.string.pip_sub), s.pip) { v ->
                     Settings.update { it.copy(pip = v) }
@@ -449,16 +482,18 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        if (section == Section.DOWNLOADS) item {
+        if (page == Section.DOWNLOADS) item {
             Group(L.s(R.string.group_performance)) {
                 ChoiceRow(Icons.Rounded.Speed, L.s(R.string.fragments), "${s.fragments}", L.s(R.string.fragments_sub)) {
                     choice = Choice(
-                        L.s(R.string.fragments), listOf(1, 2, 4, 8, 16).map { it.toString() to "$it" }, s.fragments.toString()
+                        L.s(R.string.fragments), listOf(1, 2, 4, 8, 16).map { it.toString() to "$it" }, s.fragments.toString(),
+                        icon = Icons.Rounded.Speed,
                     ) { v -> Settings.update { it.copy(fragments = v.toInt()) } }
                 }
                 ChoiceRow(Icons.Rounded.Layers, L.s(R.string.concurrent), "${s.concurrent}", L.s(R.string.concurrent_sub)) {
                     choice = Choice(
-                        L.s(R.string.concurrent), listOf(1, 2, 3, 4).map { it.toString() to "$it" }, s.concurrent.toString()
+                        L.s(R.string.concurrent), listOf(1, 2, 3, 4).map { it.toString() to "$it" }, s.concurrent.toString(),
+                        icon = Icons.Rounded.Layers,
                     ) { v ->
                         Settings.update { it.copy(concurrent = v.toInt()) }
                         vm.toast(L.s(R.string.concurrent_toast))
@@ -467,7 +502,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        if (section == Section.SCHEDULE) item {
+        if (page == Section.SCHEDULE) item {
             Group(L.s(R.string.group_schedule)) {
                 SwitchRow(Icons.Rounded.Wifi, L.s(R.string.wifi_only), L.s(R.string.wifi_only_sub), s.wifiOnly) { v ->
                     Settings.update { it.copy(wifiOnly = v) }
@@ -490,13 +525,14 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        if (section == Section.SCHEDULE) item {
+        if (page == Section.SCHEDULE) item {
             Group(L.s(R.string.group_subs)) {
                 ChoiceRow(Icons.Rounded.Schedule, L.s(R.string.subs_interval), L.s(R.string.every_hours, s.subsIntervalHours)) {
                     choice = Choice(
                         L.s(R.string.subs_interval),
                         listOf(1, 3, 6, 12, 24).map { it.toString() to L.s(R.string.every_hours, it) },
-                        s.subsIntervalHours.toString()
+                        s.subsIntervalHours.toString(),
+                        icon = Icons.Rounded.Schedule,
                     ) { v ->
                         Settings.update { it.copy(subsIntervalHours = v.toInt()) }
                         SubscriptionStore.schedule(context, replace = true)
@@ -508,7 +544,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        if (section == Section.GENERAL) item {
+        if (page == Section.GENERAL) item {
             Group(L.s(R.string.group_storage)) {
                 InfoRow(Icons.Rounded.Folder, L.s(R.string.files_location), L.s(R.string.files_location_value))
                 ActionRow(Icons.Rounded.History, L.s(R.string.clear_history)) {
@@ -518,7 +554,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        if (section == Section.ABOUT) item {
+        if (page == Section.ABOUT) item {
             Group(L.s(R.string.about)) {
                 ChoiceRow(Icons.Rounded.Info, L.s(R.string.about), "", L.s(R.string.about_sub)) { showAbout = true }
                 ChoiceRow(
@@ -559,7 +595,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        if (section == Section.ABOUT) item {
+        if (page == Section.ABOUT) item {
             Text(
                 L.s(R.string.footer),
                 style = MaterialTheme.typography.labelSmall,
@@ -569,6 +605,7 @@ fun SettingsScreen(vm: MainViewModel) {
                     .padding(vertical = 12.dp),
             )
         }
+    }
     }
     }
 
@@ -591,42 +628,35 @@ fun SettingsScreen(vm: MainViewModel) {
     if (showProxy) ProxyDialog(onDismiss = { showProxy = false })
 
     choice?.let { c ->
-        AlertDialog(
-            onDismissRequest = { choice = null },
-            title = { Text(c.title) },
-            text = {
-                Column {
-                    c.options.forEach { (value, label) ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { choice = null; c.onPick(value) }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = value == c.selected, onClick = { choice = null; c.onPick(value) })
-                            Text(label, style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
+        SlaySheet(title = c.title, icon = c.icon, onDismiss = { choice = null }) { close ->
+            c.options.forEach { (value, label) ->
+                SheetOption(value == c.selected, label) {
+                    c.onPick(value)
+                    close()
                 }
-            },
-            confirmButton = { TextButton(onClick = { choice = null }) { Text(L.s(R.string.close)) } },
-        )
+            }
+        }
     }
 }
 
 @Composable
 private fun SectionTabs(selected: Section, onSelect: (Section) -> Unit) {
+    val scroll = rememberScrollState()
+    val positions = remember { mutableMapOf<Section, Int>() }
+    // po przełączeniu gestem wybrana zakładka ma być widoczna
+    LaunchedEffect(selected) {
+        positions[selected]?.let { scroll.animateScrollTo((it - 120).coerceAtLeast(0)) }
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .horizontalScroll(scroll)
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Section.entries.forEach { sec ->
             FilterChip(
+                modifier = Modifier.onGloballyPositioned { positions[sec] = it.positionInParent().x.toInt() },
                 selected = sec == selected,
                 onClick = { onSelect(sec) },
                 label = { Text(L.s(sec.title)) },

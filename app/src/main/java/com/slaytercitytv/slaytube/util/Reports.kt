@@ -159,6 +159,7 @@ object Reports {
         val parts = mutableListOf("proxy=${n.proxyMode}")
         if (n.country.isNotBlank()) parts += "country=${n.country}"
         parts += "accounts=${Network.accounts.value.size}"
+        com.slaytercitytv.slaytube.data.CdaPremium.account.value?.let { parts += "cdaPremium=" + if (it.remember) "remember" else "session" }
         runCatching {
             val cm = context.getSystemService(ConnectivityManager::class.java)
             val net = cm.activeNetwork

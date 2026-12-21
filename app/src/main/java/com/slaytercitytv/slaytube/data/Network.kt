@@ -41,7 +41,6 @@ object Network {
     val accounts: StateFlow<List<SiteAccount>> = _accounts.asStateFlow()
 
     val presets = listOf(
-        LoginPreset("CDA", "cda.pl", "https://www.cda.pl/login"),
         LoginPreset("TVP VOD", "tvp.pl", "https://vod.tvp.pl/"),
         LoginPreset("Vimeo", "vimeo.com", "https://vimeo.com/log_in"),
         LoginPreset("Instagram", "instagram.com", "https://www.instagram.com/accounts/login/"),

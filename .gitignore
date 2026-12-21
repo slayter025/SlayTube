@@ -37,3 +37,7 @@ check16k.py
 
 # Eksport wyników inspekcji Android Studio
 .inspections/
+
+# Wybrane urządzenie w Android Studio, zmienia się przy każdym przełączeniu emulatora i telefonu
+/.idea/deploymentTargetSelector.xml
+/.idea/deviceManager.xml

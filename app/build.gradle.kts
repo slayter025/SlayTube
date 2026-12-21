@@ -13,8 +13,8 @@ android {
         applicationId = "com.slaytercitytv.slaytube"
         minSdk = 29
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.3.1"
+        versionCode = 8
+        versionName = "1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -54,6 +54,21 @@ android {
     }
 }
 
+// nazwy plików APK: SlayTube-<wersja>-<abi>-<typ>.apk, np. SlayTube-1.4-arm64-v8a-release.apk
+// nazwa ABI musi zostać w nazwie, po niej aktualizator w aplikacji wybiera plik dla telefonu
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            val abi = output.filters
+                .firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }
+                ?.identifier ?: "universal"
+            val version = output.versionName.orNull ?: "dev"
+            (output as? com.android.build.api.variant.impl.VariantOutputImpl)
+                ?.outputFileName?.set("SlayTube-$version-$abi-${variant.buildType}.apk")
+        }
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
 
@@ -74,6 +89,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.coil.compose)
+    implementation(libs.zxing.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.work.runtime)

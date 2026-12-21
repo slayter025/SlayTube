@@ -55,6 +55,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -85,6 +86,10 @@ import com.slaytercitytv.slaytube.ui.MainActivity
 import com.slaytercitytv.slaytube.ui.MainViewModel
 import com.slaytercitytv.slaytube.ui.components.GradientButton
 import com.slaytercitytv.slaytube.ui.components.GradientIcon
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Wifi
+import com.slaytercitytv.slaytube.ui.components.SlaySheet
+import androidx.compose.material.icons.rounded.SwapHoriz
 import com.slaytercitytv.slaytube.ui.components.Pill
 import com.slaytercitytv.slaytube.ui.components.Thumbnail
 import com.slaytercitytv.slaytube.ui.downloads.DownloadsScreen
@@ -132,6 +137,11 @@ fun LibraryScreen(vm: MainViewModel) {
         }
     }
     BackHandler(enabled = detailKey != null) { detailKey = null }
+    var showTransfer by remember { mutableStateOf(false) }
+    var transferMode by remember { mutableStateOf(0) } // 1 udostępnianie, 2 odbieranie
+    if (showTransfer) TransferChoice(onDismiss = { showTransfer = false }, onPick = { transferMode = it })
+    if (transferMode == 1) TransferScreen(onDismiss = { transferMode = 0 })
+    if (transferMode == 2) ReceiveScreen(onDismiss = { transferMode = 0 })
 
     val actions = TrackActions(
         onAddToPlaylist = { addTo = listOf(it) },
@@ -143,7 +153,15 @@ fun LibraryScreen(vm: MainViewModel) {
     Column(Modifier.fillMaxSize()) {
         if (detail == null) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
-                Text(L.s(R.string.library_title), style = MaterialTheme.typography.headlineMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(L.s(R.string.library_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                    // przesyłanie plików przez Wi-Fi: komputer albo drugi telefon
+                    FilledTonalButton(onClick = { showTransfer = true }) {
+                        Icon(Icons.Rounded.SwapHoriz, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(L.s(R.string.tr_button))
+                    }
+                }
                 Text(
                     listOf(L.q(R.plurals.tracks, tracks.size), L.q(R.plurals.videos, videos.size), L.q(R.plurals.playlists, playlists.size)).joinToString(" • "),
                     style = MaterialTheme.typography.bodySmall,
@@ -646,4 +664,37 @@ private fun deleteTrackFile(context: Context, t: Track) {
     val rest = task.outputs - file
     if (rest.isEmpty()) DownloadStore.remove(task.id)
     else DownloadStore.update(task.id, persist = true) { it.copy(outputs = rest) }
+}
+
+/** co zrobić z przesyłaniem: udostępnić ten telefon czy odebrać z drugiego */
+@Composable
+private fun TransferChoice(onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    SlaySheet(title = L.s(R.string.tr_title), icon = Icons.Rounded.SwapHoriz, onDismiss = onDismiss) { close ->
+        ChoiceRow(Icons.Rounded.Wifi, L.s(R.string.tr_menu_share), L.s(R.string.tr_menu_share_sub)) { onPick(1); close() }
+        ChoiceRow(Icons.Rounded.PhoneAndroid, L.s(R.string.tr_menu_receive), L.s(R.string.tr_menu_receive_sub)) { onPick(2); close() }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun ChoiceRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            GradientIcon(icon, size = 42.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(2.dp))
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }

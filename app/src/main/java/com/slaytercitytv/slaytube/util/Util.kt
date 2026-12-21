@@ -124,6 +124,7 @@ object Links {
 /** czytelny komunikat z wyjątku yt-dlp */
 /** url opcjonalnie, żeby 403 z YouTube nie dostało komunikatu o blokadzie strony */
 fun cleanError(e: Throwable, url: String? = null): String {
+    if (e is com.slaytercitytv.slaytube.data.CdaPremium.SessionExpired) return e.message ?: L.s(R.string.err_cda_session)
     val raw = (e.message ?: e.toString()).trim()
     val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
     val errLine = lines.lastOrNull { it.startsWith("ERROR:") } ?: lines.lastOrNull() ?: raw

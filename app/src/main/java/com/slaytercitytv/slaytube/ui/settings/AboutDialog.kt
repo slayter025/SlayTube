@@ -61,6 +61,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.slaytercitytv.slaytube.R
+import androidx.compose.foundation.layout.offset
+import com.slaytercitytv.slaytube.ui.components.SheetHandle
+import com.slaytercitytv.slaytube.ui.components.SlayBottomSheet
 import com.slaytercitytv.slaytube.engine.Engine
 import com.slaytercitytv.slaytube.ui.theme.Brand
 import com.slaytercitytv.slaytube.ui.theme.gradient
@@ -97,16 +100,8 @@ fun AboutDialog(onDismiss: () -> Unit) {
         mediaChecked = true
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier
-                .padding(horizontal = 20.dp, vertical = 32.dp)
-                .fillMaxWidth()
-                .heightIn(max = 720.dp)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp)),
-        ) {
+    SlayBottomSheet(onDismiss = onDismiss) { close ->
+        run {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 // nagłówek
                 Box(
@@ -119,8 +114,9 @@ fun AboutDialog(onDismiss: () -> Unit) {
                         )
                         .padding(top = 28.dp, bottom = 20.dp),
                 ) {
+                    SheetHandle(Modifier.align(Alignment.TopCenter).padding(top = 0.dp).offset(y = (-16).dp))
                     IconButton(
-                        onClick = onDismiss,
+                        onClick = close,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(end = 8.dp)

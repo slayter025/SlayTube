@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.slaytercitytv.slaytube.R
+import com.slaytercitytv.slaytube.ui.components.SheetHandle
+import com.slaytercitytv.slaytube.ui.components.SlayBottomSheet
 import com.slaytercitytv.slaytube.ui.theme.Brand
 import com.slaytercitytv.slaytube.util.AppConfig
 import com.slaytercitytv.slaytube.util.L
@@ -63,9 +65,15 @@ private val LIBS = listOf(
 @Composable
 fun LicensesDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.systemBarsPadding()) {
+    SlayBottomSheet(onDismiss = onDismiss) { close ->
+        run {
+            Column {
+                SheetHandle(
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(top = 10.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
                 Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(L.s(R.string.licenses_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -75,7 +83,7 @@ fun LicensesDialog(onDismiss: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, L.s(R.string.close)) }
+                    IconButton(onClick = close) { Icon(Icons.Rounded.Close, L.s(R.string.close)) }
                 }
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),

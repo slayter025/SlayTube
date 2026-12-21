@@ -39,7 +39,15 @@ object MediaSaver {
             .map { save(context, it) }
     }
 
-    private fun mimeFor(ext: String): String =
+    /** czy plik o takiej nazwie da się dodać do biblioteki (film, muzyka, obraz) */
+    fun kindOf(name: String): DownloadKind? = when (name.substringAfterLast('.', "").lowercase()) {
+        in videoExt -> DownloadKind.VIDEO
+        in audioExt -> DownloadKind.AUDIO
+        in imageExt -> DownloadKind.THUMBNAIL
+        else -> null
+    }
+
+    fun mimeFor(ext: String): String =
         MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: fallbackMime[ext] ?: "application/octet-stream"
 
     fun save(context: Context, file: File): SavedFile {

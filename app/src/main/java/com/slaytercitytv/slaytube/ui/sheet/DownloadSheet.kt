@@ -146,7 +146,7 @@ fun DownloadSheet(
                         val err = state.error ?: L.s(R.string.error_generic)
                         // logowanie / blokada regionalna -> od razu przycisk do właściwych ustawień
                         val fix = when (err) {
-                            L.s(R.string.err_login), L.s(R.string.err_premium) -> "accounts"
+                            L.s(R.string.err_login), L.s(R.string.err_premium), L.s(R.string.err_cda_session) -> "accounts"
                             L.s(R.string.err_geo) -> "proxy"
                             L.s(R.string.err_refused) -> "network"
                             else -> null

@@ -2,6 +2,7 @@ package com.slaytercitytv.slaytube.data
 
 import android.content.Context
 import com.slaytercitytv.slaytube.R
+import com.slaytercitytv.slaytube.transfer.Covers
 import com.slaytercitytv.slaytube.util.L
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,8 @@ object DownloadStore {
         _tasks.value = loaded.map {
             if (it.status.isActive) it.copy(status = TaskStatus.FAILED, message = L.s(R.string.interrupted)) else it
         }
+        val thumbs = _tasks.value.map { it.thumbnail }
+        io.launch { runCatching { Covers.cleanup(context, thumbs) } }
     }
 
     fun get(id: String): DownloadTask? = _tasks.value.firstOrNull { it.id == id }
