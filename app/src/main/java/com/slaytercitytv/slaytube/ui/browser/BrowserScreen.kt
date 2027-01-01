@@ -1,5 +1,16 @@
 package com.slaytercitytv.slaytube.ui.browser
 
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.slaytercitytv.slaytube.data.Settings
 import kotlinx.coroutines.delay
 import com.slaytercitytv.slaytube.engine.EngineHost
 import com.slaytercitytv.slaytube.sites.Sites
@@ -103,6 +114,22 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
         }
     }
 
+    val inPip by BrowserMedia.inPip.collectAsStateWithLifecycle()
+    LaunchedEffect(visible) { BrowserMedia.tabVisible.value = visible }
+    LaunchedEffect(title) { BrowserMedia.title = title }
+
+    // wyjście z aplikacji: pauza, chyba że film ma grać w tle
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_STOP && !BrowserMedia.inPip.value && !Settings.current.browserAudio) {
+                webView?.evaluateJavascript(BrowserMedia.PAUSE, null)
+            }
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+
     LaunchedEffect(visible, webView) {
         val wv = webView ?: return@LaunchedEffect
         if (visible) wv.onResume() else {
@@ -120,6 +147,9 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
 
     DisposableEffect(Unit) {
         onDispose {
+            BrowserMedia.runJs = null
+            BrowserMedia.playing.value = false
+            BrowserMedia.tabVisible.value = false
             webView?.apply {
                 stopLoading()
                 destroy()
@@ -130,8 +160,8 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            // toolbar
-            Row(
+            // toolbar, w małym oknie ukryty
+            if (!inPip) Row(
                 Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
@@ -170,7 +200,7 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
                 IconButton(onClick = { webView?.reload() }) { Icon(Icons.Rounded.Refresh, L.s(R.string.cd_refresh)) }
                 IconButton(onClick = { webView?.loadUrl(HOME) }) { Icon(Icons.Rounded.Home, L.s(R.string.cd_home)) }
             }
-            if (progress in 1..99) {
+            if (inPip) Unit else if (progress in 1..99) {
                 GradientProgress(progress / 100f, height = 2.dp)
             } else {
                 Spacer(Modifier.height(2.dp))
@@ -179,9 +209,10 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
             AndroidView(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .pipFit(inPip),
                 factory = { ctx ->
-                    WebView(ctx).apply {
+                    SlayWebView(ctx).apply {
                         layoutParams = ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                         )
@@ -202,8 +233,13 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
                                 WebViewCompat.addDocumentStartJavaScript(
                                     this, AdBlock.earlyScript, setOf("https://*.youtube.com", "https://youtube.com")
                                 )
+                                WebViewCompat.addDocumentStartJavaScript(this, BrowserMedia.SCRIPT, setOf("*"))
                             }
                         }
+                        // stan odtwarzania do małego okna i grania w tle
+                        addJavascriptInterface(BrowserMedia.Bridge(), "SlayBridge")
+                        val wv = this
+                        BrowserMedia.runJs = { code -> wv.evaluateJavascript(code, null) }
 
                         webViewClient = object : WebViewClient() {
                             override fun shouldInterceptRequest(
@@ -220,6 +256,7 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
 
                             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                                 if (!earlySupported && Sites.isYouTube(url)) view.evaluateJavascript(AdBlock.earlyScript, null)
+                                if (!earlySupported) view.evaluateJavascript(BrowserMedia.SCRIPT, null)
                                 url?.let { currentUrl = it }
                             }
 
@@ -233,6 +270,7 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
 
                             override fun onPageFinished(view: WebView, url: String?) {
                                 if (Sites.isYouTube(url)) view.evaluateJavascript(AdBlock.script, null)
+                                if (!earlySupported) view.evaluateJavascript(BrowserMedia.SCRIPT, null)
                                 canGoBack = view.canGoBack()
                                 canGoForward = view.canGoForward()
                                 view.title?.let { if (it.isNotBlank()) title = it }
@@ -266,7 +304,7 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
         }
 
         AnimatedVisibility(
-            visible = visible && customView == null && downloadable,
+            visible = visible && !inPip && customView == null && downloadable,
             enter = scaleIn() + fadeIn(),
             exit = scaleOut() + fadeOut(),
             modifier = Modifier
@@ -317,4 +355,42 @@ fun BrowserScreen(vm: MainViewModel, visible: Boolean) {
             }
         }
     }
+}
+
+/** małe okno: pełny WebView pomniejszony do filmu, YouTube nie przebudowuje odtwarzacza */
+@Composable
+private fun Modifier.pipFit(inPip: Boolean): Modifier {
+    // nie stan, zapis w pomiarze nie może wywołać kolejnego
+    val full = remember { arrayOf(IntSize.Zero) }
+    val pip by rememberUpdatedState(inPip)
+    return this
+        .clipToBounds()
+        .layout { measurable, constraints ->
+            val size = full[0]
+            if (!pip || size == IntSize.Zero) {
+                val p = measurable.measure(constraints)
+                full[0] = IntSize(p.width, p.height)
+                return@layout layout(p.width, p.height) { p.place(0, 0) }
+            }
+            val w = constraints.maxWidth
+            val h = constraints.maxHeight
+            val p = measurable.measure(Constraints.fixed(size.width, size.height))
+            val r = BrowserMedia.rect
+            // piksele CSS strony na piksele widoku
+            val k = if (r != null) size.width / r.viewport else 1f
+            val rx = (r?.x ?: 0f) * k
+            val ry = (r?.y ?: 0f) * k
+            val rw = r?.w?.times(k) ?: size.width.toFloat()
+            val rh = r?.h?.times(k) ?: size.height.toFloat()
+            val s = minOf(w / rw, h / rh)
+            layout(w, h) {
+                p.placeWithLayer(0, 0) {
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = s
+                    scaleY = s
+                    translationX = (w - rw * s) / 2f - rx * s
+                    translationY = (h - rh * s) / 2f - ry * s
+                }
+            }
+        }
 }

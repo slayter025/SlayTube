@@ -1,5 +1,12 @@
 package com.slaytercitytv.slaytube.ui.library
 
+import com.slaytercitytv.slaytube.data.LibraryScan
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material3.Button
+import com.slaytercitytv.slaytube.util.findActivity
 import android.content.Context
 import com.slaytercitytv.slaytube.ui.downloads.ClipBadge
 import androidx.core.net.toUri
@@ -143,6 +150,20 @@ fun LibraryScreen(vm: MainViewModel) {
     if (transferMode == 1) TransferScreen(onDismiss = { transferMode = 0 })
     if (transferMode == 2) ReceiveScreen(onDismiss = { transferMode = 0 })
 
+    // brakujące pliki z folderów SlayTube
+    var scanAccess by remember { mutableStateOf(LibraryScan.hasAccess(context)) }
+    var scanCard by remember { mutableStateOf(!scanAccess && !LibraryScan.cardDismissed(context)) }
+    var scanAsked by remember { mutableStateOf(false) }
+    val scanPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        scanAccess = LibraryScan.hasAccess(context)
+        scanAsked = true
+        if (scanAccess) scanCard = false
+    }
+    LaunchedEffect(scanAccess) {
+        val added = LibraryScan.scan(context)
+        if (added > 0) vm.toast(L.s(R.string.scan_added, added))
+    }
+
     val actions = TrackActions(
         onAddToPlaylist = { addTo = listOf(it) },
         onRingtone = { t, type -> setTone(context, vm, t, type) },
@@ -168,6 +189,27 @@ fun LibraryScreen(vm: MainViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
+                if (scanCard) {
+                    ScanCard(
+                        onAllow = {
+                            // po odmowie z "nie pytaj więcej" zostają ustawienia aplikacji
+                            val blocked = scanAsked && context.findActivity()?.let { a ->
+                                LibraryScan.permissions.none { a.shouldShowRequestPermissionRationale(it) }
+                            } == true
+                            if (blocked) {
+                                context.startActivity(
+                                    Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            } else scanPermission.launch(LibraryScan.permissions.toTypedArray())
+                        },
+                        onDismiss = {
+                            LibraryScan.dismissCard(context)
+                            scanCard = false
+                        },
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
             }
             val labels = listOf(
                 L.s(R.string.lib_downloads), L.s(R.string.lib_videos), L.s(R.string.lib_tracks),
@@ -694,6 +736,28 @@ private fun ChoiceRow(icon: ImageVector, title: String, sub: String, onClick: ()
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(2.dp))
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** prośba o dostęp do plików pobranych przed ponowną instalacją */
+@Composable
+private fun ScanCard(onAllow: () -> Unit, onDismiss: () -> Unit) {
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.FolderOpen, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(10.dp))
+                Text(L.s(R.string.scan_title), style = MaterialTheme.typography.titleSmall)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(L.s(R.string.scan_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = onAllow) { Text(L.s(R.string.scan_allow)) }
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = onDismiss) { Text(L.s(R.string.scan_later)) }
             }
         }
     }

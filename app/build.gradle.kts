@@ -1,6 +1,14 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// klucz release czytany z keystore.properties (poza gitem), wzór w keystore.properties.example
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.isFile) f.inputStream().use { load(it) }
 }
 
 android {
@@ -13,8 +21,8 @@ android {
         applicationId = "com.slaytercitytv.slaytube"
         minSdk = 29
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.4"
+        versionCode = 9
+        versionName = "1.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -29,6 +37,17 @@ android {
         }
     }
 
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             // R8 wyłączone. Z optymalizacją release crashował na starcie (IllegalAccessError
@@ -36,7 +55,8 @@ android {
             optimization {
                 enable = false
             }
-            signingConfig = signingConfigs.getByName("debug")
+            // bez keystore.properties APK zostaje niepodpisany, wtedy podpisuje Build > Generate Signed APK
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {

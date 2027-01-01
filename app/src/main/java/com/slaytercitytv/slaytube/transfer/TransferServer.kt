@@ -3,6 +3,8 @@ package com.slaytercitytv.slaytube.transfer
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
+import android.os.Build
 import androidx.core.net.toUri
 import com.slaytercitytv.slaytube.R
 import com.slaytercitytv.slaytube.data.DownloadKind
@@ -41,11 +43,7 @@ import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/**
- * Przesyłanie plików przez Wi-Fi: mała strona w domowej sieci, otwierana w przeglądarce na komputerze.
- * W stronę telefon -> komputer idą tylko pliki z biblioteki SlayTube, w drugą tylko filmy, muzyka i obrazy.
- * Działa tylko przy otwartym ekranie przesyłania i wymaga kodu z telefonu.
- */
+/** Przesyłanie przez Wi-Fi: strona w sieci lokalnej, działa tylko przy otwartym ekranie i z kodem */
 object TransferServer {
     data class State(
         val running: Boolean = false,
@@ -59,6 +57,8 @@ object TransferServer {
         val portBusy: Int? = null,
         /** telefon udostępnia własny hotspot, a nie jest w sieci Wi-Fi */
         val hotspot: Boolean = false,
+        /** Wi-Fi bez hasła (kawiarnia, hotel), inni w tej sieci mogą podejrzeć ruch */
+        val openNetwork: Boolean = false,
         val pin: String = "",
         val clients: Set<String> = emptySet(),
         val sent: Int = 0,
@@ -76,7 +76,9 @@ object TransferServer {
 
     private var server: ServerSocket? = null
     private var pool: ExecutorService? = null
-    private val tokens = mutableSetOf<String>()
+    /** token sesji -> ostatnie użycie; sesja bez ruchu wygasa */
+    private val tokens = mutableMapOf<String, Long>()
+    private const val SESSION_IDLE = 15 * 60_000L
     private var wrongPins = 0
     private lateinit var app: Context
     private val random = SecureRandom()
@@ -97,7 +99,7 @@ object TransferServer {
     }
 
     private fun startBlocking() {
-        val (ip, hotspot) = localAddress(app) ?: run {
+        val (ip, hotspot, open) = localAddress(app) ?: run {
             _state.value = State(noWifi = true)
             return
         }
@@ -126,6 +128,7 @@ object TransferServer {
             host = if (mdnsOk && !responder.conflict) "$name.local:$port" else null,
             nameConflict = responder.conflict,
             hotspot = hotspot,
+            openNetwork = open,
             pin = newPin(),
         )
         exec.execute {
@@ -153,10 +156,12 @@ object TransferServer {
         _state.value = State()
     }
 
-    private fun newPin() = (1000 + random.nextInt(9000)).toString()
+    private fun newPin() = (100_000 + random.nextInt(900_000)).toString()
 
-    /** adres telefonu w sieci Wi-Fi, a bez niej adres własnego hotspota; second = hotspot */
-    private fun localAddress(context: Context): Pair<Inet4Address, Boolean>? {
+    private data class Local(val ip: Inet4Address, val hotspot: Boolean, val open: Boolean)
+
+    /** adres telefonu w sieci Wi-Fi, a bez niej adres własnego hotspota */
+    private fun localAddress(context: Context): Local? {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val net = cm.allNetworks.firstOrNull { n ->
             val caps = cm.getNetworkCapabilities(n)
@@ -165,7 +170,7 @@ object TransferServer {
         net?.let { n ->
             cm.getLinkProperties(n)?.linkAddresses?.map { it.address }
                 ?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
-                ?.let { return (it as Inet4Address) to false }
+                ?.let { return Local(it as Inet4Address, hotspot = false, open = isOpenWifi(cm.getNetworkCapabilities(n))) }
         }
         // hotspot nie jest siecią w ConnectivityManager, szukam go wśród interfejsów
         val skip = listOf("rmnet", "ccmni", "dummy", "tun", "ipsec", "lo", "v4-", "clat", "p2p")
@@ -174,7 +179,16 @@ object TransferServer {
                 .filter { it.isUp && !it.isLoopback && !it.isVirtual && skip.none { p -> it.name.startsWith(p) } }
                 .flatMap { it.inetAddresses.toList() }
                 .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }
-        }.getOrNull()?.let { (it as Inet4Address) to true }
+        }.getOrNull()?.let { Local(it as Inet4Address, hotspot = true, open = false) }
+    }
+
+    /** sieć bez hasła albo z logowaniem na stronie (hotspoty w kawiarniach, hotelach) */
+    private fun isOpenWifi(caps: NetworkCapabilities?): Boolean {
+        caps ?: return false
+        if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) return true
+        if (Build.VERSION.SDK_INT < 31) return false
+        val info = caps.transportInfo as? WifiInfo ?: return false
+        return info.currentSecurityType == WifiInfo.SECURITY_TYPE_OPEN || info.currentSecurityType == WifiInfo.SECURITY_TYPE_OWE
     }
 
     // --- HTTP ---
@@ -227,7 +241,13 @@ object TransferServer {
     }
 
     private fun route(req: Request, out: OutputStream) {
-        val authed = req.token != null && synchronized(tokens) { req.token in tokens }
+        val now = System.currentTimeMillis()
+        val authed = req.token?.let { t ->
+            synchronized(tokens) {
+                tokens.entries.removeAll { now - it.value > SESSION_IDLE }
+                if (t in tokens) { tokens[t] = now; true } else false
+            }
+        } == true
         when {
             req.method == "GET" && (req.path == "/" || req.path == "/index.html") -> page(out)
             req.method == "POST" && req.path == "/api/login" -> login(req, out)
@@ -240,6 +260,8 @@ object TransferServer {
             req.method == "POST" && req.path == "/api/upload" -> upload(req, out)
             else -> json(out, 404, JSONObject().put("error", "not found"))
         }
+        // długie przesyłanie pliku liczy się jako aktywność, sesja nie wygasa w trakcie
+        if (authed) req.token?.let { t -> synchronized(tokens) { if (t in tokens) tokens[t] = System.currentTimeMillis() } }
     }
 
     private fun head(out: OutputStream, code: Int, type: String, length: Long? = null, extra: Map<String, String> = emptyMap()) {
@@ -287,7 +309,7 @@ object TransferServer {
         val pin = runCatching { JSONObject(body).optString("pin") }.getOrDefault("")
         if (pin == _state.value.pin) {
             val token = ByteArray(16).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) }
-            synchronized(tokens) { tokens += token }
+            synchronized(tokens) { tokens[token] = System.currentTimeMillis() }
             _state.update { it.copy(clients = it.clients + req.from) }
             json(out, 200, JSONObject().put("ok", true), mapOf("Set-Cookie" to "st=$token; Path=/; HttpOnly; SameSite=Strict"))
         } else {

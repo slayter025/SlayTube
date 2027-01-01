@@ -18,6 +18,7 @@ import java.io.File
 /** Zadania pobierania: stan na żywo + historia w JSON */
 object DownloadStore {
     private lateinit var file: File
+    private lateinit var workRoot: File
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
 
@@ -37,12 +38,24 @@ object DownloadStore {
         }
         val thumbs = _tasks.value.map { it.thumbnail }
         io.launch { runCatching { Covers.cleanup(context, thumbs) } }
+        workRoot = File(context.cacheDir, "dl")
+        // foldery robocze bez zadania do ponowienia
+        val keep = _tasks.value.mapNotNull { it.resumeDir }.toSet()
+        io.launch { runCatching { workRoot.listFiles()?.filter { it.name !in keep }?.forEach { it.deleteRecursively() } } }
     }
 
     fun get(id: String): DownloadTask? = _tasks.value.firstOrNull { it.id == id }
 
     fun add(task: DownloadTask) {
         _tasks.update { listOf(task) + it.filterNot { t -> t.id == task.id } }
+        save()
+    }
+
+    /** wiele zadań naraz, jeden zapis na dysk */
+    fun addAll(list: List<DownloadTask>) {
+        if (list.isEmpty()) return
+        val ids = list.map { it.id }.toSet()
+        _tasks.update { (list + it.filterNot { t -> t.id in ids }).sortedByDescending { t -> maxOf(t.finishedAt, t.createdAt) } }
         save()
     }
 
@@ -55,17 +68,27 @@ object DownloadStore {
     /** widżety podpinają się tutaj */
     @Volatile var listener: ((important: Boolean) -> Unit)? = null
 
-    fun remove(id: String) {
+    /** przy ponowieniu folder przechodzi na nowe zadanie, więc nie kasować */
+    fun remove(id: String, keepWork: Boolean = false) {
+        if (!keepWork) get(id)?.resumeDir?.let { dropWork(it) }
         _tasks.update { list -> list.filterNot { it.id == id } }
         save()
     }
 
     fun clearFinished() {
+        _tasks.value.filterNot { it.status.isActive }.forEach { t -> t.resumeDir?.let { dropWork(it) } }
         _tasks.update { list -> list.filter { it.status.isActive } }
         save()
     }
 
+    fun dropWork(dir: String) {
+        if (!::workRoot.isInitialized) return
+        io.launch { runCatching { File(workRoot, dir).deleteRecursively() } }
+    }
+
     fun clearFailed() {
+        _tasks.value.filter { it.status == TaskStatus.FAILED || it.status == TaskStatus.CANCELED }
+            .forEach { t -> t.resumeDir?.let { dropWork(it) } }
         _tasks.update { list -> list.filterNot { it.status == TaskStatus.FAILED || it.status == TaskStatus.CANCELED } }
         save()
     }

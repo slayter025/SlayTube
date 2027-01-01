@@ -51,6 +51,7 @@
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
+            android:supportsPictureInPicture="true"
             android:theme="@style/Theme.SlayTube.Starting"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
@@ -141,6 +142,12 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_stats" />
         </receiver>
 
+        <!-- film z przeglądarki grający w tle jako sam dźwięk -->
+        <service
+            android:name=".ui.browser.BrowserAudioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <receiver android:name=".ui.browser.BrowserAudioService$Actions" android:exported="false" />
         <service
             android:name=".download.DownloadService"
             android:exported="false"

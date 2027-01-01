@@ -40,7 +40,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,"Sego
 .dock{position:fixed;left:0;right:0;bottom:0;padding:14px 20px;background:rgba(9,9,14,.92);border-top:1px solid var(--line);display:none}
 .dock .in{max-width:980px;margin:0 auto;display:flex;align-items:center;gap:12px}
 .login{max-width:360px;margin:12vh auto 0;text-align:center}
-.pin{width:100%;font-size:34px;letter-spacing:18px;text-align:center;background:var(--card2);color:#fff;border:1px solid transparent;border-radius:16px;padding:14px;margin:18px 0 10px;outline:none}
+.pin{width:100%;font-size:34px;letter-spacing:12px;text-align:center;background:var(--card2);color:#fff;border:1px solid transparent;border-radius:16px;padding:14px;margin:18px 0 10px;outline:none}
 .pin:focus{border-color:var(--red)}
 .err{color:#FF8FA8;font-size:13px;min-height:18px}
 .empty{color:var(--muted);text-align:center;padding:30px}
@@ -90,7 +90,7 @@ function showLogin(msg){
   const card=el('div','hero');
   card.appendChild(el('div',null,T.pin_title)).style.cssText='font-size:18px;font-weight:600';
   card.appendChild(el('div','muted',T.pin_sub)).style.marginTop='6px';
-  const input=el('input','pin'); input.inputMode='numeric'; input.maxLength=4; input.autocomplete='off'; input.placeholder='----';
+  const input=el('input','pin'); input.inputMode='numeric'; input.maxLength=6; input.autocomplete='off'; input.placeholder='------';
   const err=el('div','err',msg||'');
   const btn=el('button','btn',T.enter); btn.style.width='100%';
   async function go(){
@@ -98,12 +98,12 @@ function showLogin(msg){
     const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:input.value})}).catch(()=>null);
     if(r&&r.ok) load(); else { err.textContent=r?T.pin_wrong:T.lost; input.value=''; input.focus(); }
   }
-  input.addEventListener('input',()=>{ input.value=input.value.replace(/\D/g,''); if(input.value.length===4) go(); });
+  input.addEventListener('input',()=>{ input.value=input.value.replace(/\D/g,''); if(input.value.length===6) go(); });
   btn.onclick=go;
   card.appendChild(input); card.appendChild(err); card.appendChild(btn);
   box.appendChild(card); app.appendChild(box); input.focus();
   // kod z kodu QR (#pin=1234) loguje od razu, potem znika z paska adresu
-  const m=/pin=(\d{4})/.exec(location.hash);
+  const m=/pin=(\d{6})/.exec(location.hash);
   if(m && !msg){ history.replaceState(null,'',location.pathname); input.value=m[1]; go(); }
 }
 

@@ -23,6 +23,10 @@ data class AppSettings(
     val fragments: Int = 4,
     val concurrent: Int = 2,
     val autoUpdate: Boolean = true,
+    /** przy nowej wersji silnika najpierw pytanie, zamiast aktualizacji od razu */
+    val engineAsk: Boolean = false,
+    /** raz na dobę sprawdzanie nowej wersji aplikacji na GitHubie */
+    val appAutoCheck: Boolean = true,
     val nightly: Boolean = false,
     val playerClient: String = "",
     val fastAnalysis: Boolean = true,
@@ -35,6 +39,10 @@ data class AppSettings(
     val keepScreenOn: Boolean = false,
     val pip: Boolean = true,
     val backgroundPlay: Boolean = true,
+    /** film z przeglądarki gra dalej w małym oknie po wyjściu z aplikacji */
+    val browserPip: Boolean = false,
+    /** film z przeglądarki gra w tle jako sam dźwięk */
+    val browserAudio: Boolean = false,
     val wifiOnly: Boolean = false,
     val scheduleCharging: Boolean = false,
     val scheduleNight: Boolean = true,
@@ -87,6 +95,8 @@ object Settings {
             fragments = prefs.getInt("fragments", d.fragments),
             concurrent = prefs.getInt("concurrent", d.concurrent),
             autoUpdate = prefs.getBoolean("autoUpdate", d.autoUpdate),
+            engineAsk = prefs.getBoolean("engineAsk", d.engineAsk),
+            appAutoCheck = prefs.getBoolean("appAutoCheck", d.appAutoCheck),
             nightly = prefs.getBoolean("nightly", d.nightly),
             playerClient = prefs.getString("playerClient", d.playerClient)!!,
             fastAnalysis = prefs.getBoolean("fastAnalysis", d.fastAnalysis),
@@ -98,6 +108,8 @@ object Settings {
             keepScreenOn = prefs.getBoolean("keepScreenOn", d.keepScreenOn),
             pip = prefs.getBoolean("pip", d.pip),
             backgroundPlay = prefs.getBoolean("backgroundPlay", d.backgroundPlay),
+            browserPip = prefs.getBoolean("browserPip", d.browserPip),
+            browserAudio = prefs.getBoolean("browserAudio", d.browserAudio),
             wifiOnly = prefs.getBoolean("wifiOnly", d.wifiOnly),
             scheduleCharging = prefs.getBoolean("scheduleCharging", d.scheduleCharging),
             scheduleNight = prefs.getBoolean("scheduleNight", d.scheduleNight),
@@ -132,6 +144,8 @@ object Settings {
             putInt("fragments", s.fragments)
             putInt("concurrent", s.concurrent)
             putBoolean("autoUpdate", s.autoUpdate)
+            putBoolean("engineAsk", s.engineAsk)
+            putBoolean("appAutoCheck", s.appAutoCheck)
             putBoolean("nightly", s.nightly)
             putString("playerClient", s.playerClient)
             putBoolean("fastAnalysis", s.fastAnalysis)
@@ -142,6 +156,8 @@ object Settings {
             putBoolean("keepScreenOn", s.keepScreenOn)
             putBoolean("pip", s.pip)
             putBoolean("backgroundPlay", s.backgroundPlay)
+            putBoolean("browserPip", s.browserPip)
+            putBoolean("browserAudio", s.browserAudio)
             putBoolean("wifiOnly", s.wifiOnly)
             putBoolean("scheduleCharging", s.scheduleCharging)
             putBoolean("scheduleNight", s.scheduleNight)

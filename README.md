@@ -38,9 +38,9 @@
 
 1. Open the [latest release](https://github.com/slayter025/SlayTube/releases/latest).
 2. Download the APK for your phone:
-   - `app-arm64-v8a-release.apk`: almost every phone from the last ~8 years (**pick this one if unsure**)
-   - `app-armeabi-v7a-release.apk`: very old 32-bit phones
-   - `app-x86_64-release.apk`: emulators and Chromebooks
+   - `SlayTube-<version>-arm64-v8a-release.apk`: almost every phone from the last ~8 years (**pick this one if unsure**)
+   - `SlayTube-<version>-armeabi-v7a-release.apk`: very old 32-bit phones
+   - `SlayTube-<version>-x86_64-release.apk`: emulators and Chromebooks
 3. Open the file and allow installing apps from your browser or file manager when Android asks.
 4. If Google Play Protect shows a warning, tap **More details → Install anyway**. It appears for every app installed outside Google Play.
 
@@ -48,9 +48,25 @@ Requires **Android 10** or newer. The app is large (~100 MB) because the whole d
 
 Next versions are installed from inside the app: **Settings → Check for app updates**.
 
+## Verifying the APK
+
+Every release is signed with the same SlayTube key. You can check that the file really comes from this project with `apksigner` from the Android SDK build-tools:
+
+```
+apksigner verify --print-certs SlayTube-<version>-arm64-v8a-release.apk
+```
+
+The `certificate SHA-256 digest` must be:
+
+```
+C8:FA:76:F3:AB:1E:33:9F:92:75:2B:CD:F7:0D:58:54:43:81:E7:6B:65:09:F1:C9:C9:FF:C1:29:D1:58:4D:6F
+```
+
+(apksigner prints it without colons.) Android also refuses to install an update signed with a different key, so a modified APK cannot replace an installed SlayTube.
+
 ## Privacy
 
-SlayTube does not collect any data. No accounts, no analytics, no trackers. The app connects only to YouTube and to GitHub (to check for updates). Bug reports are sent only when you choose to, by your own email app.
+SlayTube does not collect any data. No accounts, no analytics, no trackers. The app connects only to the sites you download from and to GitHub (to check for updates). Bug reports are sent only when you choose to, by your own email app.
 
 ## Reporting bugs
 

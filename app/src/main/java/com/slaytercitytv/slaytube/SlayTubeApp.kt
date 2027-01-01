@@ -1,5 +1,6 @@
 package com.slaytercitytv.slaytube
 
+import kotlinx.coroutines.launch
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -24,6 +25,11 @@ class SlayTubeApp : Application() {
         L.init(this)
         SupportPrompt.init(this)
         DownloadStore.init(this)
+        // brakujące pliki z folderów SlayTube, po sprzątaniu okładek
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            kotlinx.coroutines.delay(5000)
+            runCatching { com.slaytercitytv.slaytube.data.LibraryScan.scan(this@SlayTubeApp) }
+        }
         PlaylistStore.init(this)
         SubscriptionStore.init(this)
         YtDlp.init(this)

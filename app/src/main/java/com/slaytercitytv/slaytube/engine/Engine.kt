@@ -20,10 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/**
- * Silnik = youtubedl-android (python + yt-dlp + ffmpeg).
- * Przy starcie może sam podbić yt-dlp z GitHuba, więc ekstraktor YT jest zawsze świeży.
- */
+/** Silnik: youtubedl-android (python, yt-dlp, ffmpeg), z aktualizacją yt-dlp z GitHuba */
 // tylko applicationContext, więc leaka nie ma
 @SuppressLint("StaticFieldLeak")
 object Engine {
@@ -38,6 +35,22 @@ object Engine {
     private val _state = MutableStateFlow<State>(State.Initializing)
     val state: StateFlow<State> = _state.asStateFlow()
     private val updateMutex = Mutex()
+
+    /** nowa wersja silnika czekająca na zgodę */
+    private val _offer = MutableStateFlow<String?>(null)
+    val offer: StateFlow<String?> = _offer.asStateFlow()
+
+    fun dismissOffer() {
+        _offer.value = null
+    }
+
+    /** aktualizacja w tle silnika, niezależnie od zamykanego okna */
+    fun updateInBackground(onResult: (String) -> Unit) {
+        scope.launch {
+            val msg = runCatching { update() }.getOrElse { it.message ?: L.s(R.string.engine_update_failed_generic) }
+            withContext(Dispatchers.Main) { if (msg.isNotBlank()) onResult(msg) }
+        }
+    }
     private lateinit var app: Context
 
     fun start(context: Context) {
@@ -52,7 +65,14 @@ object Engine {
                 EngineHost.warmUp()
                 val dayMs = 12L * 60 * 60 * 1000
                 if (Settings.current.autoUpdate && System.currentTimeMillis() - Settings.lastUpdateCheck > dayMs) {
-                    runCatching { update(silent = true) }
+                    if (Settings.current.engineAsk) {
+                        Settings.lastUpdateCheck = System.currentTimeMillis()
+                        val latest = runCatching { latestVersion() }.getOrNull()
+                        val current = YoutubeDL.getInstance().version(app)
+                        if (latest != null && isNewer(latest, current)) _offer.value = latest
+                    } else {
+                        runCatching { update(silent = true) }
+                    }
                 }
             } catch (e: Throwable) {
                 _state.value = State.Error(cleanError(e))
@@ -61,6 +81,34 @@ object Engine {
     }
 
     fun version(): String? = (state.value as? State.Ready)?.version
+
+    /** najnowsza wersja z GitHuba, bez instalowania */
+    private fun latestVersion(): String? {
+        val repo = if (Settings.current.nightly) "yt-dlp/yt-dlp-nightly-builds" else "yt-dlp/yt-dlp"
+        val conn = java.net.URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as java.net.HttpURLConnection
+        return try {
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 10_000
+            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            if (conn.responseCode !in 200..299) return null
+            org.json.JSONObject(conn.inputStream.bufferedReader().readText()).optString("tag_name").ifBlank { null }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** wersje w formacie 2026.12.12(.123456) */
+    private fun isNewer(latest: String, current: String?): Boolean {
+        current ?: return true
+        val a = latest.split('.').map { it.toLongOrNull() ?: 0 }
+        val b = current.split('.').map { it.toLongOrNull() ?: 0 }
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
 
     @Volatile private var mediaVersionCache: String? = null
 

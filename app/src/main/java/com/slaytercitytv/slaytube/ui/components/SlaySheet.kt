@@ -1,5 +1,14 @@
 package com.slaytercitytv.slaytube.ui.components
 
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,10 +57,45 @@ import kotlinx.coroutines.launch
 /** gradient nagłówka paneli, ten sam co na karcie CDA Premium */
 val SheetHeaderBrush = Brush.linearGradient(listOf(Color(0xFF3A0D1C), Color(0xFF261B4D)))
 
-/**
- * Panel wysuwany od dołu, wspólny dla okien z ustawień.
- * content dostaje close(), które chowa panel z animacją i dopiero potem woła onDismiss.
- */
+/** stan panelu, który zamyka się dopiero po wyraźnym zsunięciu; modyfikator idzie na treść */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberSlaySheetState(dismissable: Boolean = true): Pair<androidx.compose.material3.SheetState, Modifier> {
+    val canDismiss by rememberUpdatedState(dismissable)
+    val container by rememberUpdatedState(LocalWindowInfo.current.containerSize.height.toFloat())
+    val minPx = with(LocalDensity.current) { 120.dp.toPx() }
+    // położenie przy dotknięciu; stan w tablicy, bo lambda powstaje wcześniej
+    val downOffset = remember { floatArrayOf(Float.NaN) }
+    val holder = remember { arrayOfNulls<androidx.compose.material3.SheetState>(1) }
+    val state = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { v ->
+            when {
+                v != SheetValue.Hidden -> true
+                !canDismiss -> false
+                else -> {
+                    val off = holder[0]?.let { runCatching { it.requireOffset() }.getOrNull() }
+                    val start = downOffset[0]
+                    if (off == null || start.isNaN()) true else {
+                        val moved = off - start
+                        // bez przesunięcia: wstecz, tło albo kod
+                        moved < 2f || moved > maxOf(minPx, (container - start) * 0.35f)
+                    }
+                }
+            }
+        },
+    )
+    holder[0] = state
+    val mod = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            downOffset[0] = runCatching { state.requireOffset() }.getOrDefault(Float.NaN)
+        }
+    }
+    return state to mod
+}
+
+/** panel od dołu; close() chowa go z animacją i woła onDismiss */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SlayBottomSheet(
@@ -59,10 +103,7 @@ fun SlayBottomSheet(
     dismissable: Boolean = true,
     content: @Composable ColumnScope.(close: () -> Unit) -> Unit,
 ) {
-    val state = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { it != SheetValue.Hidden || dismissable },
-    )
+    val (state, touch) = rememberSlaySheetState(dismissable)
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }
     ModalBottomSheet(
@@ -74,6 +115,7 @@ fun SlayBottomSheet(
         Column(
             Modifier
                 .fillMaxWidth()
+                .then(touch)
                 .imePadding()
                 .navigationBarsPadding()
         ) { content(close) }

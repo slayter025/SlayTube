@@ -3,4 +3,8 @@
 <full-backup-content>
     <include domain="sharedpref" path="." />
     <include domain="file" path="." />
+    <!-- logi i zgłoszenia błędów zostają tylko na telefonie -->
+    <exclude domain="file" path="logs" />
+    <exclude domain="file" path="last_report.json" />
+    <exclude domain="file" path="last_crash.txt" />
 </full-backup-content>

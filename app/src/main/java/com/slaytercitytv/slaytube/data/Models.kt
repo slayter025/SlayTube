@@ -130,6 +130,8 @@ data class DownloadTask(
     val artist: String? = null,
     val album: String? = null,
     val channelUrl: String? = null,
+    /** folder roboczy z częściami po nieudanym pobraniu, ponowienie zaczyna od niego */
+    val resumeDir: String? = null,
 ) {
     val totalBytes: Long get() = outputs.sumOf { it.size }
 
@@ -165,6 +167,7 @@ data class DownloadTask(
         .put("artist", artist ?: "")
         .put("album", album ?: "")
         .put("channelUrl", channelUrl ?: "")
+        .put("resumeDir", resumeDir ?: "")
 
     companion object {
         fun fromJson(o: JSONObject): DownloadTask {
@@ -189,6 +192,7 @@ data class DownloadTask(
                 artist = o.optString("artist").ifBlank { null },
                 album = o.optString("album").ifBlank { null },
                 channelUrl = o.optString("channelUrl").ifBlank { null },
+                resumeDir = o.optString("resumeDir").ifBlank { null },
             )
         }
     }

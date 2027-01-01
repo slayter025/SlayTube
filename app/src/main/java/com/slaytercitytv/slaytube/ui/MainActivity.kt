@@ -1,5 +1,18 @@
 package com.slaytercitytv.slaytube.ui
 
+import android.app.PictureInPictureParams
+import android.app.RemoteAction
+import android.content.res.Configuration
+import android.graphics.drawable.Icon
+import android.util.Rational
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import com.slaytercitytv.slaytube.ui.browser.BrowserAudioService
+import com.slaytercitytv.slaytube.ui.browser.BrowserMedia
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
@@ -53,7 +66,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // animacja powitania tylko przy zwykłym starcie z ikony, nie przy udostępnianiu linku czy z widżetu
+        // animacja powitania tylko przy starcie z ikony
         val animScale = runCatching {
             android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         }.getOrDefault(1f)
@@ -98,6 +111,7 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         if (savedInstanceState == null) handleIntent(intent)
+        watchBrowserMedia()
         setContent {
             SlayTheme {
                 // ikony status bara pod motyw
@@ -120,6 +134,68 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // --- film z przeglądarki po wyjściu z aplikacji ---
+
+    private fun pipParams(): PictureInPictureParams {
+        // proporcje okna jak filmu, w granicach Androida
+        val r = BrowserMedia.rect
+        val ratio = if (r != null) (r.w / r.h).coerceIn(0.42f, 2.38f) else 16f / 9f
+        val b = PictureInPictureParams.Builder().setAspectRatio(Rational((ratio * 1000).toInt(), 1000))
+        val toggle = BrowserAudioService.action(this, BrowserAudioService.ACTION_TOGGLE)
+        val playing = BrowserMedia.playing.value
+        b.setActions(
+            listOf(
+                RemoteAction(
+                    Icon.createWithResource(this, if (playing) R.drawable.ic_pip_pause else R.drawable.ic_pip_play),
+                    L.s(if (playing) R.string.pip_pause else R.string.pip_play),
+                    L.s(if (playing) R.string.pip_pause else R.string.pip_play),
+                    toggle,
+                )
+            )
+        )
+        // Android 12+: samo przechodzi w małe okno przy wyjściu do ekranu głównego
+        if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(BrowserMedia.canPip).setSeamlessResizeEnabled(true)
+        return b.build()
+    }
+
+    private fun watchBrowserMedia() {
+        lifecycleScope.launch {
+            // tylko kształt filmu, przewijanie strony nie zmienia parametrów
+            val shape = BrowserMedia.videoRect.map { r -> r?.let { (it.w / it.h * 20).toInt() } }.distinctUntilChanged()
+            combine(BrowserMedia.playing, BrowserMedia.tabVisible, Settings.state, shape) { _, _, _, _ -> Unit }.collect {
+                runCatching { setPictureInPictureParams(pipParams()) }
+            }
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT < 31 && BrowserMedia.canPip) {
+            runCatching { enterPictureInPictureMode(pipParams()) }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        BrowserMedia.inPip.value = isInPictureInPictureMode
+        // zamknięte małe okno: bez opcji dźwięku w tle film staje
+        if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !Settings.current.browserAudio) {
+            BrowserMedia.pause()
+            BrowserAudioService.stop(this)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // usługa startuje, póki okno jeszcze jest widoczne, inaczej Android jej nie pozwoli
+        if (BrowserMedia.keepAudio || BrowserMedia.canPip) BrowserAudioService.start(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        BrowserAudioService.stop(this)
     }
 
     override fun onStart() {

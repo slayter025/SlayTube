@@ -32,10 +32,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
 
-/**
- * Odbieranie plików z drugiego telefonu ze SlayTube (jego TransferServer).
- * Własny klient HTTP na gniazdach, bo aplikacja ma wyłączony ruch bez szyfrowania dla HttpURLConnection.
- */
+/** Odbieranie z drugiego telefonu; HTTP na gniazdach, bo ruch bez szyfrowania jest wyłączony */
 object TransferClient {
     data class Item(
         val id: String,
@@ -82,10 +79,10 @@ object TransferClient {
     private var port = 0
     private var cookie: String? = null
 
-    /** adres i kod z kodu QR albo z wpisanego tekstu: "http://192.168.1.20:8080/#pin=1234" */
+    /** adres i kod z QR albo tekstu, np. http://192.168.1.20:8080/#pin=123456 */
     fun parse(text: String): Pair<String, String?>? {
         val t = text.trim().removePrefix("http://").removePrefix("https://")
-        val pin = Regex("pin=(\\d{4})").find(t)?.groupValues?.get(1)
+        val pin = Regex("pin=(\\d{6})").find(t)?.groupValues?.get(1)
         val addr = t.substringBefore('/').substringBefore('#').substringBefore('?')
         val h = addr.substringBeforeLast(':', "")
         val p = addr.substringAfterLast(':', "").toIntOrNull()

@@ -123,7 +123,7 @@ fun TransferScreen(onDismiss: () -> Unit) {
         allowed = ok
         askedOnce = true
     }
-    // pliki pobrane przed ponowną instalacją Android traktuje jak cudze, do nich trzeba zgody na odczyt
+    // pliki sprzed ponownej instalacji wymagają zgody na odczyt
     fun hasMedia() = MEDIA_PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
     var mediaAllowed by remember { mutableStateOf(hasMedia()) }
     val mediaPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -250,6 +250,19 @@ fun TransferScreen(onDismiss: () -> Unit) {
                                 Text(L.s(R.string.tr_hotspot), style = MaterialTheme.typography.bodySmall, color = Brand.Pink, textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(8.dp))
                             }
+                            if (st.openNetwork) {
+                                Text(
+                                    L.s(R.string.tr_open_network),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFFFFC46B),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0x33FFB020))
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                                Spacer(Modifier.height(10.dp))
+                            }
                             Text(L.s(R.string.tr_open_browser), style = MaterialTheme.typography.bodyMedium, color = muted)
                             Spacer(Modifier.height(8.dp))
                             Text(
@@ -272,14 +285,14 @@ fun TransferScreen(onDismiss: () -> Unit) {
                             Text(L.s(R.string.tr_code), style = MaterialTheme.typography.bodySmall, color = muted)
                             Text(
                                 st.pin.toCharArray().joinToString(" "),
-                                fontSize = 34.sp,
+                                fontSize = 30.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 color = Brand.Pink,
                             )
                             st.address?.let { addr ->
                                 Spacer(Modifier.height(16.dp))
-                                // QR z adresem IP (telefony nie zawsze rozpoznają nazwy .local) i kodem, żeby od razu się zalogować
+                                // QR z IP (nie każdy zna .local) i kodem do logowania
                                 QrCode("http://$addr/#pin=${st.pin}", Modifier.size(168.dp))
                                 Spacer(Modifier.height(8.dp))
                                 Text(L.s(R.string.tr_qr), style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.Center)

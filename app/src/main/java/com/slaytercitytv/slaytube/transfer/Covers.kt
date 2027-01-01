@@ -9,7 +9,7 @@ import androidx.core.net.toUri
 import com.slaytercitytv.slaytube.data.SavedFile
 import java.io.File
 
-/** Okładki i opis plików, które nie przyszły z yt-dlp (z komputera albo z drugiego telefonu) */
+/** Okładki i opis plików spoza silnika (z komputera, z drugiego telefonu, z folderów) */
 object Covers {
     data class Meta(
         val title: String? = null,
@@ -18,6 +18,9 @@ object Covers {
         /** w sekundach */
         val duration: Long? = null,
         val cover: String? = null,
+        /** bitrate w bitach na sekundę i krótszy bok obrazu filmu */
+        val bitrate: Int? = null,
+        val height: Int? = null,
     )
 
     private const val MAX = 720
@@ -33,27 +36,31 @@ object Covers {
         return f.takeIf { it.parentFile == dir(context) && it.isFile }
     }
 
-    /** okładka z bajtów (np. pobrana z drugiego telefonu), zmniejszona do rozsądnego rozmiaru */
+    /** okładka z bajtów, zmniejszona */
     fun save(context: Context, id: String, bytes: ByteArray): String? = runCatching {
         val bmp = decode(bytes) ?: return null
         write(context, id, bmp)
     }.getOrNull()
 
-    /** tytuł, wykonawca, czas i okładka zapisane w samym pliku; obrazy są swoją okładką */
-    fun read(context: Context, file: SavedFile, id: String): Meta {
+    /** dane i okładka z samego pliku; obraz jest swoją okładką */
+    fun read(context: Context, file: SavedFile, id: String, frame: Boolean = true): Meta {
         if (file.mime.startsWith("image")) return Meta(cover = file.uri)
         val r = MediaMetadataRetriever()
         return try {
             r.setDataSource(context, file.uri.toUri())
             fun key(k: Int) = r.extractMetadata(k)?.trim()?.takeIf { it.isNotEmpty() }
             val pic = r.embeddedPicture?.let { decode(it) }
-                ?: if (file.mime.startsWith("video")) frame(r) else null
+                ?: if (frame && file.mime.startsWith("video")) frame(r) else null
+            val vw = key(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+            val vh = key(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
             Meta(
                 title = key(MediaMetadataRetriever.METADATA_KEY_TITLE),
                 artist = key(MediaMetadataRetriever.METADATA_KEY_ARTIST) ?: key(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST),
                 album = key(MediaMetadataRetriever.METADATA_KEY_ALBUM),
                 duration = key(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.let { it / 1000 }?.takeIf { it > 0 },
                 cover = pic?.let { write(context, id, it) },
+                bitrate = key(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull(),
+                height = if (vw != null && vh != null) minOf(vw, vh) else vh,
             )
         } catch (e: Exception) {
             Meta()

@@ -1,5 +1,12 @@
 package com.slaytercitytv.slaytube.data
 
+import com.slaytercitytv.slaytube.util.Vault
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import android.content.Context
 import android.content.SharedPreferences
 import android.webkit.CookieManager
@@ -31,7 +38,14 @@ data class LoginPreset(val name: String, val domain: String, val loginUrl: Strin
 
 object Network {
     private lateinit var prefs: SharedPreferences
+    /** zaszyfrowane ciasteczka <domena>.enc */
     private lateinit var cookieDir: File
+    /** odszyfrowane tylko na czas pracy silnika, potem z powrotem do .enc i kasowane */
+    private lateinit var runDir: File
+    private val vault = Vault("slaytube_cookies")
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var sealJob: Job? = null
+    private const val SEAL_AFTER = 10 * 60_000L
 
     private val _state = MutableStateFlow(NetSettings())
     val state: StateFlow<NetSettings> = _state.asStateFlow()
@@ -55,6 +69,13 @@ object Network {
     fun init(context: Context) {
         prefs = context.getSharedPreferences("slaytube_network", Context.MODE_PRIVATE)
         cookieDir = File(context.noBackupFilesDir, "cookies").apply { mkdirs() }
+        runDir = File(context.noBackupFilesDir, "cookies-run").apply { mkdirs() }
+        // jawne pliki ze starych wersji i po ubitym procesie
+        seal()
+        cookieDir.listFiles { f -> f.name.endsWith(".txt") }?.forEach { f ->
+            runCatching { File(cookieDir, f.nameWithoutExtension + ".enc").writeBytes(vault.encrypt(f.readBytes())) }
+                .onSuccess { f.delete() }
+        }
         val d = NetSettings()
         _state.value = NetSettings(
             proxyMode = prefs.getString("proxyMode", d.proxyMode)!!,
@@ -68,7 +89,7 @@ object Network {
                 val o = arr.getJSONObject(it)
                 SiteAccount(o.getString("domain"), o.getString("name"), o.optLong("savedAt"))
             }
-        }.getOrDefault(emptyList()).filter { File(cookieDir, "${it.domain}.txt").isFile }
+        }.getOrDefault(emptyList()).filter { encFile(it.domain).isFile }
     }
 
     fun update(block: (NetSettings) -> NetSettings) {
@@ -114,19 +135,49 @@ object Network {
         return s.proxyUrl.trim().takeIf { s.proxySites.any { d -> matches(host, d) } }
     }
 
-    /** plik z ciasteczkami dla linku, jeśli user zalogował się w tym serwisie */
+    private fun encFile(domain: String) = File(cookieDir, "$domain.enc")
+
+    /** ciasteczka dla linku, odszyfrowane na czas pracy silnika */
+    @Synchronized
     fun cookiesFor(url: String?): File? {
         val host = url?.let { hostOf(it) } ?: return null
         val acc = _accounts.value.firstOrNull { matches(host, it.domain) } ?: return null
-        return File(cookieDir, "${acc.domain}.txt").takeIf { it.isFile }
+        val plain = File(runDir, "${acc.domain}.txt")
+        if (!plain.isFile) {
+            val enc = encFile(acc.domain).takeIf { it.isFile } ?: return null
+            runCatching { plain.writeBytes(vault.decrypt(enc.readBytes())) }.getOrElse { return null }
+        }
+        scheduleSeal()
+        return plain
+    }
+
+    /** szyfrowanie 10 min po ostatnim użyciu, gdy nic się nie pobiera */
+    private fun scheduleSeal() {
+        sealJob?.cancel()
+        sealJob = io.launch {
+            while (true) {
+                delay(SEAL_AFTER)
+                if (DownloadStore.tasks.value.none { it.status.isActive }) break
+            }
+            seal()
+        }
+    }
+
+    /** szyfruje z powrotem, razem z ciasteczkami odświeżonymi przez silnik */
+    @Synchronized
+    fun seal() {
+        if (!::runDir.isInitialized) return
+        runDir.listFiles()?.forEach { f ->
+            runCatching {
+                if (f.length() > 0) File(cookieDir, f.nameWithoutExtension + ".enc").writeBytes(vault.encrypt(f.readBytes()))
+            }
+            f.delete()
+        }
     }
 
     // --- konta ---
 
-    /**
-     * Zapisuje ciasteczka z WebView dla domeny w formacie Netscape (tak czyta je silnik).
-     * Zwraca liczbę zapisanych ciasteczek, 0 = nic nie znaleziono (user się nie zalogował).
-     */
+    /** ciasteczka z WebView w formacie Netscape; 0 = brak logowania */
     fun saveAccount(domain: String, name: String, extraUrl: String?): Int {
         val cm = CookieManager.getInstance()
         cm.flush()
@@ -146,7 +197,8 @@ object Network {
             appendLine("# Netscape HTTP Cookie File")
             cookies.forEach { (k, v) -> appendLine(".$domain\tTRUE\t/\tTRUE\t$expiry\t$k\t$v") }
         }
-        File(cookieDir, "$domain.txt").writeText(text)
+        encFile(domain).writeBytes(vault.encrypt(text.toByteArray()))
+        File(runDir, "$domain.txt").delete()
         val list = _accounts.value.filterNot { it.domain == domain } +
             SiteAccount(domain, name, System.currentTimeMillis())
         saveAccounts(list)
@@ -154,7 +206,8 @@ object Network {
     }
 
     fun removeAccount(domain: String) {
-        File(cookieDir, "$domain.txt").delete()
+        encFile(domain).delete()
+        File(runDir, "$domain.txt").delete()
         // wylogowanie też w przeglądarce, inaczej przy kolejnym zapisie wróciłoby stare logowanie
         val cm = CookieManager.getInstance()
         listOf("https://$domain/", "https://www.$domain/", "https://m.$domain/").forEach { u ->

@@ -103,13 +103,21 @@ fun DownloadSheet(
     onSubscribe: (() -> Unit)? = null,
     onOpenSettings: ((String) -> Unit)? = null,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // lekkie przesunięcie palcem nie zamyka panelu, dopiero wyraźne zsunięcie w dół
+    val (sheetState, touch) = com.slaytercitytv.slaytube.ui.components.rememberSlaySheetState()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline) },
+        dragHandle = null,
     ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .then(touch),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+        BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline)
         Column(
             Modifier
                 .fillMaxWidth()
@@ -174,6 +182,7 @@ fun DownloadSheet(
                     modifier = Modifier.padding(top = 10.dp),
                 )
             }
+        }
         }
     }
 }

@@ -192,10 +192,7 @@ fun UpdateDialog(release: AppRelease, onDismiss: () -> Unit) {
 
 private val Brush3 = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Brand.Pink, Brand.Violet, Brand.Cyan))
 
-/**
- * Release notes mają sekcje z flagą w nagłówku ("## 🇵🇱 ...", "## 🇬🇧 ...", "## 🇪🇸 ...").
- * Biorę sekcję w języku apki, potem EN, potem pierwszą. Bez flag pokazuję całość.
- */
+/** sekcja notatek z flagą języka aplikacji, potem EN, potem pierwsza */
 internal fun localizedNotes(md: String, lang: String): String {
     val flags = mapOf("🇵🇱" to "pl", "🇬🇧" to "en", "🇺🇸" to "en", "🇪🇸" to "es")
     val sections = linkedMapOf<String, StringBuilder>()
@@ -403,5 +400,29 @@ private fun SwitchLine(text: String, checked: Boolean, enabled: Boolean = true, 
             color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+    }
+}
+
+/** pytanie przed aktualizacją silnika, gdy użytkownik włączył tę opcję */
+@Composable
+fun EngineUpdateDialog(version: String, onToast: (String) -> Unit, onDismiss: () -> Unit) {
+    com.slaytercitytv.slaytube.ui.components.SlaySheet(
+        title = L.s(R.string.engine_offer_title),
+        icon = Icons.Rounded.SystemUpdate,
+        onDismiss = onDismiss,
+    ) { close ->
+        Text(L.s(R.string.engine_offer_text, version), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(16.dp))
+        androidx.compose.material3.Button(
+            onClick = {
+                com.slaytercitytv.slaytube.engine.Engine.updateInBackground(onToast)
+                close()
+            },
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) { Text(L.s(R.string.engine_offer_update)) }
+        TextButton(onClick = close, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text(L.s(R.string.engine_offer_later), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

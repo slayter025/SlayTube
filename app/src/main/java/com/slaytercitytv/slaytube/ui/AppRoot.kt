@@ -117,21 +117,23 @@ fun AppRoot(vm: MainViewModel) {
         vm.openDrawer = if (drawerMode) ({ scope.launch { drawerState.open() } }) else null
     }
 
+    // małe okno z filmem z przeglądarki: bez pasków aplikacji
+    val inPip by com.slaytercitytv.slaytube.ui.browser.BrowserMedia.inPip.collectAsStateWithLifecycle()
     val scaffold: @Composable () -> Unit = {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            if (drawerMode && vm.tab != MainActivity.TAB_HOME) {
+            if (drawerMode && vm.tab != MainActivity.TAB_HOME && !inPip) {
                 SlayTopBar(newCount + activeCount) { scope.launch { drawerState.open() } }
             }
         },
         bottomBar = {
-            if (!drawerMode) SlayBottomBar(dests, vm.tab, onSelect = { vm.tab = it }, style = settings.navAnim, animate = settings.navAnimEnabled)
+            if (!drawerMode && !inPip) SlayBottomBar(dests, vm.tab, onSelect = { vm.tab = it }, style = settings.navAnim, animate = settings.navAnimEnabled)
         },
     ) { padding ->
       // pas nad paskiem, w którym wystaje kulka, jest przezroczysty, więc treść idzie aż pod niego
-      val contentPadding = if (drawerMode) padding else PaddingValues(
+      val contentPadding = if (inPip) PaddingValues() else if (drawerMode) padding else PaddingValues(
           top = padding.calculateTopPadding(),
           bottom = (padding.calculateBottomPadding() - slayBottomBarOverhang(settings.navAnim)).coerceAtLeast(0.dp),
       )
@@ -262,6 +264,10 @@ fun AppRoot(vm: MainViewModel) {
     }
     updatePrompt?.let { rel ->
         UpdateDialog(rel) { AppUpdater.dismissPrompt() }
+    }
+    val engineOffer by com.slaytercitytv.slaytube.engine.Engine.offer.collectAsStateWithLifecycle()
+    if (updatePrompt == null) engineOffer?.let { v ->
+        EngineUpdateDialog(v, onToast = { vm.toast(it) }) { com.slaytercitytv.slaytube.engine.Engine.dismissOffer() }
     }
 
     if (supportPending && updatePrompt == null && crashLog == null && vm.report == null) {

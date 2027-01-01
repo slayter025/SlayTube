@@ -111,6 +111,8 @@ import com.slaytercitytv.slaytube.ui.components.GradientButton
 import com.slaytercitytv.slaytube.ui.components.GradientIcon
 import com.slaytercitytv.slaytube.ui.theme.Brand
 import com.slaytercitytv.slaytube.update.AppUpdater
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import com.slaytercitytv.slaytube.update.UpdateState
 import com.slaytercitytv.slaytube.util.AppConfig
 import com.slaytercitytv.slaytube.util.Fmt
@@ -374,6 +376,11 @@ fun SettingsScreen(vm: MainViewModel) {
                 SwitchRow(Icons.Rounded.Update, L.s(R.string.auto_update), L.s(R.string.auto_update_sub), s.autoUpdate) { v ->
                     Settings.update { it.copy(autoUpdate = v) }
                 }
+                if (s.autoUpdate) {
+                    SwitchRow(Icons.AutoMirrored.Rounded.HelpOutline, L.s(R.string.engine_ask), L.s(R.string.engine_ask_sub), s.engineAsk) { v ->
+                        Settings.update { it.copy(engineAsk = v) }
+                    }
+                }
                 SwitchRow(Icons.Rounded.Science, L.s(R.string.nightly), L.s(R.string.nightly_sub), s.nightly) { v ->
                     Settings.update { it.copy(nightly = v) }
                 }
@@ -482,6 +489,17 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
+        if (page == Section.GENERAL) item {
+            Group(L.s(R.string.group_browser_play)) {
+                SwitchRow(Icons.Rounded.PictureInPictureAlt, L.s(R.string.browser_pip), L.s(R.string.browser_pip_sub), s.browserPip) { v ->
+                    Settings.update { it.copy(browserPip = v) }
+                }
+                SwitchRow(Icons.Rounded.Headphones, L.s(R.string.browser_audio), L.s(R.string.browser_audio_sub), s.browserAudio) { v ->
+                    Settings.update { it.copy(browserAudio = v) }
+                }
+            }
+        }
+
         if (page == Section.DOWNLOADS) item {
             Group(L.s(R.string.group_performance)) {
                 ChoiceRow(Icons.Rounded.Speed, L.s(R.string.fragments), "${s.fragments}", L.s(R.string.fragments_sub)) {
@@ -575,6 +593,9 @@ fun SettingsScreen(vm: MainViewModel) {
                         if (r is UpdateState.UpToDate) vm.toast(L.s(R.string.app_up_to_date_toast))
                         if (r is UpdateState.Failed) vm.toast(L.s(R.string.update_failed, r.message))
                     }
+                }
+                SwitchRow(Icons.Rounded.Autorenew, L.s(R.string.app_auto_check), L.s(R.string.app_auto_check_sub), s.appAutoCheck) { v ->
+                    Settings.update { it.copy(appAutoCheck = v) }
                 }
                 val lastReport = remember(vm.report) { LastReport.load(context) }
                 ChoiceRow(

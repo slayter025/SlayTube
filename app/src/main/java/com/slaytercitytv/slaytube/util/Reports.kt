@@ -42,7 +42,7 @@ object ErrorLogs {
     fun save(context: Context, id: String, text: String) {
         runCatching {
             val d = dir(context)
-            File(d, "$id.txt").writeText(text.takeLast(60_000))
+            File(d, "$id.txt").writeText(Redact.text(text)!!.takeLast(60_000))
             // trzymam max 30
             d.listFiles()?.sortedByDescending { it.lastModified() }?.drop(30)?.forEach { it.delete() }
         }
@@ -64,7 +64,7 @@ object CrashReporter {
                 val sw = StringWriter()
                 error.printStackTrace(PrintWriter(sw))
                 val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-                val text = "[$stamp] thread=${thread.name}\n${sw.toString().take(40_000)}"
+                val text = Redact.text("[$stamp] thread=${thread.name}\n${sw.toString().take(40_000)}")!!
                 File(app.filesDir, FILE).writeText(text)
                 LastReport.save(app, ReportRequest(ReportRequest.Kind.CRASH, error = error.toString().take(300), log = text))
             }
@@ -93,7 +93,7 @@ data class ReportRequest(
     enum class Kind { GENERAL, DOWNLOAD, CRASH }
 }
 
-/** Ostatni złapany błąd na dysku. Nowy nadpisuje stary, więc po przypadkowym zamknięciu okna można wysłać z Ustawień. */
+/** ostatni błąd na dysku, do wysłania później z Ustawień */
 object LastReport {
     private const val FILE = "last_report.json"
 
@@ -101,10 +101,10 @@ object LastReport {
         runCatching {
             val json = org.json.JSONObject()
                 .put("kind", r.kind.name)
-                .put("error", r.error ?: org.json.JSONObject.NULL)
+                .put("error", Redact.text(r.error) ?: org.json.JSONObject.NULL)
                 .put("url", r.url ?: org.json.JSONObject.NULL)
                 .put("format", r.format ?: org.json.JSONObject.NULL)
-                .put("log", r.log?.takeLast(60_000) ?: org.json.JSONObject.NULL)
+                .put("log", Redact.text(r.log)?.takeLast(60_000) ?: org.json.JSONObject.NULL)
                 .put("description", r.description)
                 .put("time", r.time)
             File(context.filesDir, FILE).writeText(json.toString())
@@ -149,11 +149,11 @@ object Reports {
         appendLine("lang=${s.language.ifBlank { Locale.getDefault().language }} theme=${s.theme} menu=${s.navStyle} wifiOnly=${s.wifiOnly}")
         appendLine(netInfo(context))
         r.format?.let { appendLine("Format: $it") }
-        if (includeUrl) r.url?.let { appendLine("Link: $it") }
+        if (includeUrl) r.url?.let { appendLine("Link: ${Redact.text(it)}") }
         r.error?.let { appendLine("Error: $it") }
     }
 
-    /** sieć: proxy z ustawień, typ połączenia, VPN i prywatny DNS (najczęstsze przyczyny odrzuconych połączeń) */
+    /** proxy, typ sieci, VPN i prywatny DNS */
     private fun netInfo(context: Context): String {
         val n = Network.current
         val parts = mutableListOf("proxy=${n.proxyMode}")
@@ -194,10 +194,7 @@ object Reports {
         }
     }
 
-    /**
-     * Mail z gotową treścią, długi log jako załącznik.
-     * Każdą apkę pocztową adresuję wprost (setPackage), chooser z selektorem mailto bywa pusty.
-     */
+    /** mail z treścią i logiem w załączniku, każda apka pocztowa wprost */
     fun sendEmail(context: Context, subject: String, body: String): Boolean {
         val pm = context.packageManager
         val mailPackages = pm.queryIntentActivities(Intent(Intent.ACTION_SENDTO, "mailto:".toUri()), 0)

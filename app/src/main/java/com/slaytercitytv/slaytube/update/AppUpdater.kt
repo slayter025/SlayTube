@@ -38,7 +38,7 @@ sealed interface UpdateState {
     data class Failed(val message: String) : UpdateState
 }
 
-/** Update z GitHub Releases: najnowsze wydanie, APK pod ABI telefonu, systemowy instalator. Publiczne API, bez tokenów. */
+/** Aktualizacja z GitHub Releases: APK pod ABI telefonu, systemowy instalator */
 object AppUpdater {
     private const val PREFS = "app_update"
     private const val CHECK_EVERY = 24L * 60 * 60 * 1000
@@ -56,6 +56,7 @@ object AppUpdater {
 
     /** auto sprawdzenie max raz na dobę */
     suspend fun autoCheck(context: Context) {
+        if (!com.slaytercitytv.slaytube.data.Settings.current.appAutoCheck) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val last = prefs.getLong("last_check", 0)
         if (System.currentTimeMillis() - last < CHECK_EVERY) return

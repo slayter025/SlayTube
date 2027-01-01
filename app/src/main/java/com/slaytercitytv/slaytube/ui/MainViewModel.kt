@@ -235,7 +235,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun retry(task: DownloadTask) {
-        DownloadStore.remove(task.id)
+        // zachowane części zostają dla nowego zadania
+        DownloadStore.remove(task.id, keepWork = true)
         DownloadService.enqueue(
             getApplication(),
             task.copy(

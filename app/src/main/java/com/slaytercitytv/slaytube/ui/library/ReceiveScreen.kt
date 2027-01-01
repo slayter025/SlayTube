@@ -89,7 +89,7 @@ import com.slaytercitytv.slaytube.util.findActivity
 
 private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
 
-/** Odbieranie plików z drugiego telefonu: skan kodu QR, wybór plików, pobranie do biblioteki */
+/** Odbieranie z drugiego telefonu: kod QR, wybór plików, pobranie */
 @Composable
 fun ReceiveScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -238,13 +238,13 @@ private fun ColumnScope.ConnectStep(
         Spacer(Modifier.height(8.dp))
         SheetField(
             value = pin,
-            onValueChange = { v -> pin = v.filter { it.isDigit() }.take(4) },
+            onValueChange = { v -> pin = v.filter { it.isDigit() }.take(6) },
             label = L.s(R.string.rc_pin),
             keyboardType = KeyboardType.NumberPassword,
         )
         Spacer(Modifier.height(12.dp))
         Button(
-            enabled = !connecting && address.isNotBlank() && pin.length == 4,
+            enabled = !connecting && address.isNotBlank() && pin.length == 6,
             onClick = { TransferClient.connect(address, pin) },
             shape = RoundedCornerShape(24.dp),
             modifier = Modifier.fillMaxWidth().height(48.dp),

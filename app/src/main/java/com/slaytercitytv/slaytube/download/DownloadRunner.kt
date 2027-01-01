@@ -23,6 +23,8 @@ import com.slaytercitytv.slaytube.ui.MainActivity
 import com.slaytercitytv.slaytube.util.ErrorLogs
 import com.slaytercitytv.slaytube.util.L
 import com.slaytercitytv.slaytube.util.cleanError
+import com.slaytercitytv.slaytube.util.Fmt
+import com.slaytercitytv.slaytube.util.Redact
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CancellationException
 import java.io.File
@@ -103,7 +105,11 @@ object DownloadRunner {
     suspend fun run(context: Context, id: String, onChange: () -> Unit = {}) {
         val task = DownloadStore.get(id) ?: return
         if (task.status == TaskStatus.CANCELED) return
-        val dir = File(context.cacheDir, "dl/$id")
+        // części z nieudanej próby, silnik je dokończy
+        val workName = task.resumeDir ?: id
+        val dir = File(context.cacheDir, "dl/$workName")
+        var resuming = task.resumeDir != null && dir.isDirectory && (dir.listFiles()?.isNotEmpty() == true)
+        var keepWork = false
         val infoFile = File(context.cacheDir, "dl-info/$id.json")
         val tracker = Tracker().apply {
             clip = task.spec.hasClip
@@ -115,13 +121,19 @@ object DownloadRunner {
             }
             onChange()
             Engine.awaitReady()
-            dir.deleteRecursively()
+            if (!resuming) dir.deleteRecursively()
             dir.mkdirs()
+            // za mało miejsca: od razu jasny komunikat zamiast błędu w połowie
+            val free = Storage.free(context)
+            if (free < Storage.MIN_FREE) throw Storage.NoSpace(Storage.MIN_FREE)
             val s = Settings.current
             fun attempt(name: String, build: () -> com.yausername.youtubedl_android.YoutubeDLRequest) {
                 tracker.newAttempt(name)
-                dir.deleteRecursively()
-                dir.mkdirs()
+                // przy wznawianiu pierwsza próba korzysta z zachowanych części
+                if (resuming) resuming = false else {
+                    dir.deleteRecursively()
+                    dir.mkdirs()
+                }
                 YoutubeDL.getInstance().execute(build(), id) { progress, eta, line ->
                     onProgress(id, progress, eta, line, tracker, onChange)
                 }
@@ -161,7 +173,7 @@ object DownloadRunner {
             DownloadStore.update(id, persist = true) {
                 it.copy(
                     status = TaskStatus.DONE, progress = 1f, outputs = saved, message = null, speed = null,
-                    eta = -1, finishedAt = System.currentTimeMillis()
+                    eta = -1, finishedAt = System.currentTimeMillis(), resumeDir = null,
                 )
             }
             Log.i(TAG, "download ${id.take(8)} done: ${tracker.summary(task.createdAt)}")
@@ -174,12 +186,27 @@ object DownloadRunner {
             throw e
         } catch (e: Throwable) {
             if (DownloadStore.get(id)?.status == TaskStatus.CANCELED) return
-            val msg = cleanError(e, task.url)
+            val parts = Storage.partsSize(dir)
+            val freeNow = Storage.free(context)
+            // części większe niż 1 MB zostają, żeby ponowienie nie zaczynało od zera
+            keepWork = parts > 1024 * 1024 && e !is Storage.NoSpace
+            val noSpace = e is Storage.NoSpace || Storage.looksLikeNoSpace(e, freeNow, parts)
+            val base = when {
+                e is Storage.NoSpace -> L.s(R.string.err_no_space, Fmt.bytes(e.needed) ?: "")
+                noSpace -> L.s(R.string.err_no_space, Fmt.bytes(parts + Storage.MIN_FREE) ?: "")
+                else -> cleanError(e, task.url)
+            }
+            val msg = if (keepWork) base + " " + L.s(R.string.err_parts_kept) else base
             // log do zgłoszenia: ostatnie linie silnika + surowy błąd
             val log = buildString {
                 tracker.log.forEach { appendLine(it) }
                 appendLine("----")
                 appendLine(tracker.summary(task.createdAt))
+                appendLine("free=${Fmt.bytes(freeNow)} parts=${Fmt.bytes(parts)} resumed=${task.resumeDir != null} kept=$keepWork")
+                // pliki robocze: pokazują, na którym etapie (pobieranie, łączenie) coś padło
+                dir.listFiles()?.sortedBy { it.name }?.take(12)?.forEach { f ->
+                    appendLine("  ${Redact.fileName(f.name)} ${Fmt.bytes(f.length())}")
+                }
                 appendLine(e.toString())
                 (e.message ?: "").lineSequence().take(40).forEach { appendLine(it) }
             }
@@ -190,11 +217,11 @@ object DownloadRunner {
                 ReportRequest(ReportRequest.Kind.DOWNLOAD, error = msg, url = task.url, format = task.spec.label(), log = log),
             )
             DownloadStore.update(id, persist = true) {
-                it.copy(status = TaskStatus.FAILED, message = msg, speed = null, eta = -1)
+                it.copy(status = TaskStatus.FAILED, message = msg, speed = null, eta = -1, resumeDir = if (keepWork) workName else null)
             }
             notifyFinished(context, task, msg)
         } finally {
-            dir.deleteRecursively()
+            if (!keepWork) dir.deleteRecursively()
             infoFile.delete()
         }
     }
